@@ -11,6 +11,7 @@ import {
 } from '@zvndev/yable-react'
 import { projects, type Project } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 const col = createColumnHelper<Project>()
 const PRIORITY_COLOR: Record<Project['priority'], string> = {
@@ -103,19 +104,17 @@ export default function ProjectsDemo() {
       return (
         <div
           style={{
-            padding: '14px 20px',
+            padding: '16px 20px',
             display: 'grid',
-            gap: 14,
+            gap: 16,
             gridTemplateColumns: '1.4fr 1fr',
           }}
         >
           <div>
             <div
               style={{
-                fontSize: 12,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                opacity: 0.6,
+                fontSize: 13,
+                fontWeight: 600,
                 marginBottom: 8,
               }}
             >
@@ -144,10 +143,8 @@ export default function ProjectsDemo() {
           <div>
             <div
               style={{
-                fontSize: 12,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                opacity: 0.6,
+                fontSize: 13,
+                fontWeight: 600,
                 marginBottom: 8,
               }}
             >
@@ -182,10 +179,10 @@ export default function ProjectsDemo() {
   return (
     <DemoFrame slug="projects">
       <Table table={table} className="yable-theme-stripe" />
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 'var(--s-4)' }}>
         <Pagination table={table} />
       </div>
-      <p style={{ marginTop: 14, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Click the ▸ to expand a row into its <code>renderDetailPanel</code> — task checklist and
         budget burn, composed from <code>row.original</code>.
       </p>

@@ -61,8 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         style={{
           margin: 0,
           fontFamily: 'var(--font-body), sans-serif',
-          backgroundColor: '#0a0706',
-          color: '#f3eadb',
+          backgroundColor: 'var(--bg-0)',
+          color: 'var(--fg-0)',
           minHeight: '100vh',
           WebkitFontSmoothing: 'antialiased',
           MozOsxFontSmoothing: 'grayscale',

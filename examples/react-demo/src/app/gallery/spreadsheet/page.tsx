@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { useTable, Table, useClipboard, createColumnHelper } from '@zvndev/yable-react'
 import { budgetRows, type BudgetRow } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 type SheetRow = BudgetRow & { total: number }
 const col = createColumnHelper<SheetRow>()
@@ -78,7 +79,7 @@ export default function SpreadsheetDemo() {
   return (
     <DemoFrame slug="spreadsheet">
       <Table table={table} className="yable-theme-compact" bordered />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         The <strong>Year total</strong> column is a live{' '}
         <code>
           =SUM(B{`{n}`}:E{`{n}`})

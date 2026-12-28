@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
+import s from '../commit-stories.module.css'
 
 interface Item {
   id: string
@@ -37,10 +38,10 @@ export default function BulkSaveStory() {
           const next = { ...row }
           for (const p of mine) (next as any)[p.columnId] = p.value
           return next
-        })
+        }),
       )
     },
-    []
+    [],
   )
 
   const table = useTable({
@@ -53,18 +54,14 @@ export default function BulkSaveStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
+    <main className={s.story}>
       <h1>Bulk save (autoCommit: false)</h1>
       <p>
-        Edit several cells. Nothing commits until you click &quot;Save all&quot;.
-        Pending values stay on screen as draft state.
+        Edit several cells. Nothing commits until you click &quot;Save All&quot;. Pending values
+        stay on screen as draft state.
       </p>
-      <button
-        type="button"
-        onClick={() => void table.commit()}
-        style={{ marginBottom: 12, padding: '6px 12px' }}
-      >
-        Save all
+      <button type="button" onClick={() => void table.commit()}>
+        Save All
       </button>
       <Table table={table} />
     </main>

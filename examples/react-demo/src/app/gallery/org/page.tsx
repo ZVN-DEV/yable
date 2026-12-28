@@ -30,7 +30,7 @@ export default function OrgDemo() {
         cell: (ctx) => (
           <span style={{ display: 'flex', alignItems: 'center' }}>
             <TreeToggle row={ctx.row} />
-            <span style={{ fontWeight: ctx.row.depth === 0 ? 700 : 550 }}>
+            <span style={{ fontWeight: ctx.row.depth === 0 ? 700 : 500 }}>
               {ctx.getValue() as string}
             </span>
           </span>
@@ -73,7 +73,7 @@ export default function OrgDemo() {
         </span>
       </div>
       <Table table={table} className="yable-theme-forest" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Hierarchy comes from <code>treeData</code> + <code>getDataPath</code>; the chevron is{' '}
         <code>&lt;TreeToggle&gt;</code>, indented by <code>row.depth</code>. Expansion re-flattens
         the model in core.

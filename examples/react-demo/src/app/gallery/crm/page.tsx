@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useTable, Table, createColumnHelper, type OnCommitFn } from '@zvndev/yable-react'
 import { leads, STAGES, OWNERS, type Lead } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 const col = createColumnHelper<Lead>()
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -94,7 +95,7 @@ export default function CrmDemo() {
   return (
     <DemoFrame slug="crm">
       <Table table={table} className="yable-theme-default" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Click any cell to edit — selects for Stage/Owner, numbers for Value/Probability. Edits
         commit <strong>optimistically</strong> through <code>onCommit</code>; watch the pending →
         saved badge. Set a Value under <code>$1,000</code> to force a rejection and the

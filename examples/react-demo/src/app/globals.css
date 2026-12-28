@@ -5,6 +5,77 @@
 @import 'tailwindcss';
 @import '@zvndev/yable-themes/tailwind.css';
 
+/* ---------------------------------------------------------------------------
+ * Site tokens: one palette, one spacing scale and one type scale for every
+ * page. Page modules reference these instead of their own values.
+ * ------------------------------------------------------------------------- */
+:root {
+  /* Palette: neutral dark ground and ink, amber accent (Yable's brand colour). */
+  --bg-0: #0b0c0e;
+  --bg-1: #141518;
+  --bg-2: #1c1e22;
+  --fg-0: #ededef;
+  --fg-1: #b9bbc1;
+  --fg-2: #8b8e96;
+  --accent: #d8a86a;
+  --accent-bright: #ecc287;
+  --accent-soft: rgba(216, 168, 106, 0.14);
+  --line: rgba(237, 237, 239, 0.08);
+  --line-strong: rgba(237, 237, 239, 0.14);
+  --ok: #8fc7a0;
+  --ok-soft: rgba(143, 199, 160, 0.16);
+  --warn: #ecc287;
+  --error: #f0a0a0;
+  --error-soft: rgba(240, 160, 160, 0.14);
+  --info: #87c0d7;
+  --info-soft: rgba(135, 192, 215, 0.14);
+
+  /* Spacing scale: every margin, padding and gap uses one of these. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 40px;
+  --s-8: 48px;
+  --s-9: 64px;
+  --s-10: 80px;
+  --s-11: 96px;
+  /* Page side margin and the gap between sections. */
+  --frame: 1320px;
+  --gutter: var(--s-5);
+  --section-gap: var(--s-11);
+
+  /* Type scale: five steps, line heights on the 4px grid. */
+  --t-1: 13px; /* small: labels, captions, table text, code */
+  --lh-1: 20px;
+  --t-2: 16px; /* body */
+  --lh-2: 24px;
+  --t-3: 22px; /* lead, card titles */
+  --lh-3: 28px;
+  --t-4: 36px; /* section headings */
+  --lh-4: 40px;
+  --t-5: 56px; /* page title */
+  --lh-5: 60px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 200ms;
+  --dur-2: 300ms;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --gutter: var(--s-4);
+    --section-gap: var(--s-9);
+    --t-4: 28px;
+    --lh-4: 32px;
+    --t-5: 36px;
+    --lh-5: 40px;
+  }
+}
+
 /* Screen-reader only utility */
 .sr-only {
   position: absolute;
@@ -16,4 +87,26 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border-width: 0;
+}
+
+/* GlobalFilter: the theme package positions its search icon absolutely but
+   leaves the wrapper unpositioned, and the input also paints a second icon as
+   a background image. Anchor the icon and drop the duplicate so every search
+   field on the site shows one icon inside the input. */
+.yable-global-filter {
+  position: relative;
+}
+.yable-global-filter .yable-global-filter-input {
+  background-image: none;
+}
+.yable-global-filter > .yable-global-filter-icon {
+  left: calc(var(--yable-cell-padding-x, 12px) + 12px);
+}
+
+/* Tables on this site use the site typeface instead of the theme package's
+   system-font default, so every page stays on one family. */
+.yable.yable {
+  --yable-font-family: var(--font-body), system-ui, sans-serif;
+  --yable-font-family-header: var(--yable-font-family);
+  --yable-font-family-cell: var(--yable-font-family);
 }

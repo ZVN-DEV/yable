@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useTable, Table, createColumnHelper, type CellContext } from '@zvndev/yable-react'
 import { players, type Player } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 const col = createColumnHelper<Player>()
 
@@ -69,7 +70,7 @@ export default function LeaderboardDemo() {
   return (
     <DemoFrame slug="leaderboard">
       <Table table={table} className="yable-theme-rose" striped />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Click a header to re-sort — the rank column reads <code>row.index</code>, so medals follow
         the live order.
       </p>

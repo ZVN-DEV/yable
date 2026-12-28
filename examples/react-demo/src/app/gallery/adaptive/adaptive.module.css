@@ -39,7 +39,7 @@
   background: #ffffff;
   color: #244154;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   padding: 7px 11px;
 }
 
@@ -233,7 +233,7 @@
   min-width: 0;
   color: #6a7f8a;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -243,7 +243,7 @@
   min-width: 0;
   color: #17384a;
   font-size: 19px;
-  font-weight: 760;
+  font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -280,14 +280,13 @@
   color: #19394a;
   padding: 9px 10px;
   font-size: 14px;
-  font-weight: 720;
+  font-weight: 700;
 }
 
 .cardMetrics small {
-  color: #708792;
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
+  color: #5d7380;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .activity {

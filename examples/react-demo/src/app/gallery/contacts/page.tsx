@@ -54,11 +54,11 @@ export default function ContactsDemo() {
 
   return (
     <DemoFrame slug="contacts">
-      <div style={{ marginBottom: 14, maxWidth: 320 }}>
+      <div style={{ marginBottom: 'var(--s-4)', maxWidth: 320 }}>
         <GlobalFilter table={table} placeholder="Search contacts…" />
       </div>
       <Table table={table} className="yable-theme-stripe" striped />
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 'var(--s-4)' }}>
         <Pagination table={table} />
       </div>
     </DemoFrame>

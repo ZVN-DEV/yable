@@ -60,7 +60,7 @@ export default function ThemesDemo() {
             className={theme === t ? `${s.btn} ${s.btnActive}` : s.btn}
             onClick={() => setTheme(t)}
           >
-            {t}
+            {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
@@ -86,21 +86,22 @@ export default function ThemesDemo() {
       </div>
       <div
         style={{
-          padding: 16,
-          borderRadius: 12,
-          background: DARK_THEMES.has(theme) ? '#0d1117' : '#ffffff',
-          transition: 'background 0.2s',
+          padding: 'var(--s-4)',
+          borderRadius: 2,
+          background: DARK_THEMES.has(theme) ? 'var(--bg-0)' : '#ffffff',
+          transition: 'background var(--dur-2) var(--ease-out)',
         }}
       >
         <Table
           table={table}
           className={`yable-theme-${theme}`}
+          data-yable-theme={DARK_THEMES.has(theme) ? 'dark' : undefined}
           striped={striped}
           bordered={bordered}
           compact={compact}
         />
       </div>
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Same table, eight shipped themes. Each is a CSS file of custom properties applied via{' '}
         <code>className=&quot;yable-theme-{theme}&quot;</code> — plus live <code>striped</code> /{' '}
         <code>bordered</code> / <code>compact</code> props.

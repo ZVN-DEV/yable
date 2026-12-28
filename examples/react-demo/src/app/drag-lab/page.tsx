@@ -75,8 +75,7 @@ export default function DragLabPage() {
   return (
     <main className={s.page}>
       <header className={s.header}>
-        <span className={s.eyebrow}>Drag lab</span>
-        <h1 className={s.title}>Column reorder · column panel · row drag</h1>
+        <h1 className={s.title}>Drag to reorder columns and rows.</h1>
         <p className={s.subtitle}>
           Drag a column header to reorder columns (a drop indicator marks the insert point). Open
           the sidebar to reorder columns as a list. Drag the handle on a row to move it. Sorting,

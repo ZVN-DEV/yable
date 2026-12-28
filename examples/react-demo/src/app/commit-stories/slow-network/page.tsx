@@ -1,12 +1,9 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import {
-  useTable,
-  Table,
-  createColumnHelper,
-} from '@zvndev/yable-react'
+import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
+import s from '../commit-stories.module.css'
 
 interface Item {
   id: string
@@ -41,10 +38,10 @@ export default function SlowNetworkStory() {
             ;(next as any)[p.columnId] = p.value
           }
           return next
-        })
+        }),
       )
     },
-    []
+    [],
   )
 
   const table = useTable({
@@ -56,11 +53,9 @@ export default function SlowNetworkStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
+    <main className={s.story}>
       <h1>Slow network — 2s delay</h1>
-      <p>
-        Edit a cell and watch the pending opacity for 2 seconds before it commits.
-      </p>
+      <p>Edit a cell and watch the pending opacity for 2 seconds before it commits.</p>
       <Table table={table} />
     </main>
   )

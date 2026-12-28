@@ -4,20 +4,17 @@ import s from './docs.module.css'
 
 export const metadata = {
   title: 'Docs — Yable',
-  description:
-    'Quickstart, features, API reference, and design notes for the Yable data table.',
+  description: 'Quickstart, features, API reference, and design notes for the Yable data table.',
 }
 
 export default function DocsIndexPage() {
   return (
     <div className={s.landing}>
       <header className={s.landingHeader}>
-        <p className={s.landingKicker}>Documentation</p>
         <h1 className={s.landingTitle}>Yable docs</h1>
         <p className={s.landingLead}>
-          A framework-agnostic, spreadsheet-grade data table for the web.
-          Start with the quickstart, then explore the full feature set and
-          API reference.
+          A framework-agnostic, spreadsheet-grade data table for the web. Start with the quickstart,
+          then explore the full feature set and API reference.
         </p>
       </header>
 
