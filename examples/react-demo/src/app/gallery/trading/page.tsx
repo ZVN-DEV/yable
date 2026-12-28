@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTable, Table, createColumnHelper, type CellContext } from '@zvndev/yable-react'
 import { tickers, type Ticker } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 const col = createColumnHelper<Ticker>()
 
@@ -24,9 +25,9 @@ function PriceCell({ value }: { value: number }) {
         display: 'block',
         textAlign: 'right',
         fontVariantNumeric: 'tabular-nums',
-        borderRadius: 4,
+        borderRadius: 2,
         padding: '2px 6px',
-        transition: 'background 0.45s ease',
+        transition: 'background var(--dur-2) var(--ease-out)',
         background:
           flash === 'up'
             ? 'rgba(34,197,94,0.32)'
@@ -92,18 +93,21 @@ export default function TradingDemo() {
       col.accessor('price', {
         header: 'Last',
         size: 110,
+        align: 'right',
         cell: (ctx) => <PriceCell value={ctx.getValue() as number} />,
       }),
       col.accessor((r) => r.price - r.prevClose, {
         id: 'change',
         header: 'Change',
         size: 120,
+        align: 'right',
         cell: deltaCell(''),
       }),
       col.accessor((r) => ((r.price - r.prevClose) / r.prevClose) * 100, {
         id: 'changePct',
         header: 'Change %',
         size: 120,
+        align: 'right',
         cell: deltaCell('%'),
       }),
     ],
@@ -120,8 +124,8 @@ export default function TradingDemo() {
 
   return (
     <DemoFrame slug="trading">
-      <Table table={table} className="yable-theme-midnight" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <Table table={table} className="yable-theme-midnight" data-yable-theme="dark" />
+      <p className={s.note}>
         Prices tick every ~1.1s; each <code>&lt;PriceCell&gt;</code> flashes green/red on change.
         The <strong>Symbol</strong> column is pinned left (<code>columnPinning</code>) and stays put
         as you scroll — drag across the number cells to select a range.

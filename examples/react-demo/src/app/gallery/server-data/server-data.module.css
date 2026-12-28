@@ -52,7 +52,7 @@
   color: #234a31;
   cursor: pointer;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 8px 11px;
   transition:
     background 0.16s ease,
@@ -80,7 +80,7 @@
   background: #f7fbf8;
   color: #42604c;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 5px 10px;
 }
 
@@ -90,7 +90,7 @@
   background: #fff3f3;
   color: #8a1f1f;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 10px 12px;
 }
 

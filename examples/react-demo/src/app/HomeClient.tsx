@@ -378,26 +378,26 @@ const speedColumns: ColumnDef<SpeedRow, any>[] = [
   speedColumnHelper.accessor('title', {
     header: 'Title',
     cell: (info: any) => <span className={s.speedCellTitle}>{info.getValue()}</span>,
-    size: 220,
+    size: 240,
     measureRecipe: SPEED_TITLE_RECIPE,
   }) as ColumnDef<SpeedRow, any>,
   speedColumnHelper.accessor('excerpt', {
     header: 'Excerpt',
     cell: (info: any) => <span className={s.speedCellExcerpt}>{info.getValue()}</span>,
-    size: 440,
+    size: 640,
     measureRecipe: SPEED_EXCERPT_RECIPE,
   }) as ColumnDef<SpeedRow, any>,
   speedColumnHelper.accessor('author', {
     header: 'Author',
     cell: (info: any) => <span className={s.speedCellAuthor}>{info.getValue()}</span>,
-    size: 140,
+    size: 220,
   }) as ColumnDef<SpeedRow, any>,
   speedColumnHelper.accessor('category', {
     header: 'Category',
     cell: (info: any) => (
       <span className={getCategoryClassName(info.getValue() as string)}>{info.getValue()}</span>
     ),
-    size: 130,
+    size: 218,
   }) as ColumnDef<SpeedRow, any>,
 ]
 
@@ -431,7 +431,7 @@ const mainColumns: ColumnDef<Person, any>[] = [
         aria-label={`Select row ${row.id}`}
       />
     ),
-    size: 40,
+    size: 48,
   }),
   columnHelper.accessor('firstName', {
     header: 'First Name',
@@ -451,7 +451,7 @@ const mainColumns: ColumnDef<Person, any>[] = [
   columnHelper.accessor('age', {
     header: 'Age',
     cell: (info: any) => <span className={s.numericValue}>{info.getValue()}</span>,
-    size: 70,
+    size: 80,
   }),
   columnHelper.accessor('department', {
     header: 'Department',
@@ -585,14 +585,6 @@ const miniColumns: ColumnDef<Person, any>[] = [
  * Icon components
  * ─────────────────────────────────────────────────────────────────────── */
 
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <path d="M10.8 10.8a4.8 4.8 0 1 1 .8-.8l3.2 3.2-.8.8-3.2-3.2Z" fill="currentColor" />
-    </svg>
-  )
-}
-
 function CheckIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
@@ -712,15 +704,8 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
         {/* ── Section 1: HERO ───────────────────────────────────────── */}
         <header className={s.hero}>
           <div className={s.heroCopy}>
-            <div className={s.kickerRow}>
-              <span className={s.kicker}>{`v${CURRENT_VERSION}`} · MIT licensed</span>
-              <span className={s.kickerDivider} />
-              <span className={s.kickerMeta}>React · Vanilla · Headless · Themeable</span>
-            </div>
-
             <h1 className={s.heroTitle}>
-              <span className={s.heroLine}>The only table package</span>
-              <span className={`${s.heroLine} ${s.heroLineAccent}`}>you&apos;ll ever need.</span>
+              The only table package you&apos;ll ever need.
               <span className="sr-only">
                 Open-source React data table with AG Grid-class features — clipboard, pivot, row
                 grouping, formulas, and animated column drag — MIT-licensed with a zero-dependency
@@ -748,14 +733,13 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
 
             <div className={s.heroCtas}>
               <Link href="/gallery" data-lf="cta.gallery" className={s.heroCtaPrimary}>
-                Explore the gallery<span aria-hidden="true">→</span>
+                Explore the Gallery<span aria-hidden="true">→</span>
               </Link>
               <Link href="/docs/quickstart" data-lf="cta.docs" className={s.heroCtaSecondary}>
-                Read the docs<span aria-hidden="true">→</span>
+                Read the Docs<span aria-hidden="true">→</span>
               </Link>
               <Link href="/drag-lab" data-lf="cta.drag_lab" className={s.heroCtaSecondary}>
-                <span className={s.heroCtaBadge}>New</span>
-                Try column drag<span aria-hidden="true">→</span>
+                Try Column Drag<span aria-hidden="true">→</span>
               </Link>
               <a
                 href="https://github.com/ZVN-DEV/yable"
@@ -771,15 +755,15 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
             <div className={s.trustStrip}>
               <div className={s.trustItem}>
                 <span className={s.trustValue}>{PASSING_TESTS}</span>
-                <span className={s.trustLabel}>passing tests</span>
+                <span className={s.trustLabel}>Passing Tests</span>
               </div>
               <div className={s.trustItem}>
                 <span className={s.trustValue}>{REACT_GZIPPED_SIZE}</span>
-                <span className={s.trustLabel}>React pkg gzipped</span>
+                <span className={s.trustLabel}>React Package, Gzipped</span>
               </div>
               <div className={s.trustItem}>
                 <span className={s.trustValue}>0</span>
-                <span className={s.trustLabel}>core runtime deps</span>
+                <span className={s.trustLabel}>Core Runtime Dependencies</span>
               </div>
             </div>
           </div>
@@ -809,7 +793,6 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
         {/* ── Section 3: FULL FEATURE MATRIX ───────────────────────── */}
         <section className={s.compareSection} aria-label="Feature comparison">
           <div className={s.compareHeader}>
-            <span className={s.sectionEyebrow}>Full matrix</span>
             <h2 className={s.compareTitle}>The rest of the field.</h2>
             <p className={s.compareSub}>
               Every Yable checkmark is verifiable in this repo. Competitor columns focus on built-in
@@ -822,14 +805,12 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
         {/* ── Section 3: CROWN JEWELS + LIVE DEMO ──────────────────── */}
         <section className={s.featureSection} aria-label="Key features and live demo">
           <div className={s.featureHeader}>
-            <span className={s.sectionEyebrow}>Built In</span>
             <h2 className={s.sectionTitle}>Stuff you&apos;d normally bolt together yourself.</h2>
           </div>
 
           <div className={s.featureGrid}>
             {showcaseFeatures.map((feature) => (
               <article key={feature.title} className={s.featureCard}>
-                <span className={s.featureEyebrow}>{feature.eyebrow}</span>
                 <h3 className={s.featureTitle}>{feature.title}</h3>
                 <p className={s.featureCopy}>{feature.copy}</p>
                 <pre className={s.featureCode}>
@@ -876,8 +857,7 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
         <section className={s.ctaSection}>
           <div className={s.ctaCard}>
             <div className={s.ctaCopy}>
-              <span className={s.sectionEyebrow}>Get Started</span>
-              <h2 className={s.ctaTitle}>11-step quickstart.</h2>
+              <h2 className={s.ctaTitle}>Start with the 11‑step quickstart.</h2>
               <p className={s.ctaLead}>
                 Each step has copy-paste code tested in a live Next.js app.
               </p>
@@ -895,7 +875,10 @@ export default function HomeClient({ codeBlocks }: HomeClientProps) {
             </div>
           </div>
 
-          <p className={s.footerPackages}>Ships as 4 packages: core, react, vanilla, themes.</p>
+          <p className={s.footerPackages}>
+            Version {CURRENT_VERSION}, MIT licensed. Ships as four packages: core, react, vanilla,
+            and themes.
+          </p>
 
           <nav className={s.footerLinks} aria-label="More resources">
             <Link href="/gallery">Gallery</Link>
@@ -954,7 +937,6 @@ function SpeedShowcase() {
   return (
     <section className={s.speedSection} aria-label="Speed showcase">
       <div className={s.speedHead}>
-        <span className={s.sectionEyebrow}>Performance</span>
         <h2 className={s.speedTitle}>Virtualization benchmarks.</h2>
         <p className={s.speedLead}>
           Pretext measures every variable-height row before paint. Pick a size — numbers are live.
@@ -1039,8 +1021,7 @@ function AgGridCompare() {
   return (
     <section className={s.agSection} aria-label="Yable versus AG Grid">
       <div className={s.compareHeader}>
-        <span className={s.sectionEyebrow}>Yable vs AG Grid</span>
-        <h2 className={s.compareTitle}>The Enterprise features, MIT-free.</h2>
+        <h2 className={s.compareTitle}>Yable ships AG Grid&apos;s paid features for free.</h2>
         <p className={s.compareSub}>
           Clipboard, Excel-style fills, tree data, and row grouping sit behind AG Grid Enterprise at{' '}
           <strong>$999 / dev / year</strong> &mdash; Yable ships them MIT, alongside premium
@@ -1210,7 +1191,6 @@ function BasicDemo() {
       <div className={s.demoCard}>
         <div className={s.demoHeader}>
           <div className={s.demoTitleGroup}>
-            <span className={s.demoEyebrow}>Live Data Surface</span>
             <h3 className={s.demoTitle}>Employee ledger with real interaction density.</h3>
             <p className={s.demoDescription}>
               Search, sort, select, and paginate without leaving the same component tree.
@@ -1228,9 +1208,6 @@ function BasicDemo() {
 
         <div className={s.searchRow}>
           <div className={s.searchWrap}>
-            <span className={s.searchIcon}>
-              <SearchIcon />
-            </span>
             <GlobalFilter
               table={table}
               placeholder="Scan names, roles, departments, and salary bands"
@@ -1240,7 +1217,14 @@ function BasicDemo() {
         </div>
 
         <div className={s.tableWrap}>
-          <Table table={table} theme="midnight" stickyHeader striped bordered>
+          <Table
+            table={table}
+            theme="midnight"
+            data-yable-theme="dark"
+            stickyHeader
+            striped
+            bordered
+          >
             <Pagination table={table} />
           </Table>
         </div>
@@ -1283,7 +1267,6 @@ function EditableDemo() {
       <div className={s.demoCard}>
         <div className={s.demoHeader}>
           <div className={s.demoTitleGroup}>
-            <span className={s.demoEyebrow}>Editing Surface</span>
             <h3 className={s.demoTitle}>Inline editing with buffered commits.</h3>
             <p className={s.demoDescription}>
               Changes stay buffered until commit. Discard or save at any point.
@@ -1354,7 +1337,6 @@ function ThemeGallery({
       <div className={s.demoCard}>
         <div className={s.demoHeader}>
           <div className={s.demoTitleGroup}>
-            <span className={s.demoEyebrow}>Theme Gallery</span>
             <h3 className={s.demoTitle}>Eight token packs. One table language.</h3>
           </div>
 
@@ -1412,7 +1394,13 @@ function ThemePreviewCard({
       aria-pressed={isSelected}
     >
       <div className={s.themeTableWrap}>
-        <Table table={table} theme={theme.id} striped bordered />
+        <Table
+          table={table}
+          theme={theme.id}
+          data-yable-theme={theme.id === 'midnight' ? 'dark' : undefined}
+          striped
+          bordered
+        />
       </div>
 
       <div className={s.themeCardFooter}>

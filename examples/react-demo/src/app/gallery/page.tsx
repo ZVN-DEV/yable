@@ -10,7 +10,7 @@ export default function GalleryIndex() {
     <main className={s.page}>
       <div className={s.topbar}>
         <Link href="/" className={s.brand}>
-          yable<span>/gallery</span>
+          Yable<span> / Gallery</span>
         </Link>
         <a
           className={s.topLink}
@@ -23,22 +23,18 @@ export default function GalleryIndex() {
       </div>
 
       <header className={s.hero}>
-        <p className={s.heroEyebrow}>The showcase</p>
-        <h1 className={s.heroTitle}>
-          One engine. <em>Fourteen very different tables.</em>
-        </h1>
+        <h1 className={s.heroTitle}>One engine, fourteen very different tables.</h1>
         <p className={s.heroSub}>
-          The same <code style={{ fontFamily: 'var(--font-mono)' }}>@zvndev/yable-react</code>{' '}
-          powering a 30-second contact list, a 50,000-row virtualized grid, a real formula
-          spreadsheet, server data, pivots, row grouping, and a live-ticking trading terminal — each
-          in a different shipped theme.
+          The same <code>@zvndev/yable-react</code> powering a 30-second contact list, a 50,000-row
+          virtualized grid, a real formula spreadsheet, server data, pivots, row grouping, and a
+          live-ticking trading terminal — each in a different shipped theme.
         </p>
       </header>
 
-      <p className={s.sectionLabel}>Start simple</p>
+      <h2 className={s.sectionLabel}>Start Simple</h2>
       <Cards items={simple} />
 
-      <p className={s.sectionLabel}>Then go deep</p>
+      <h2 className={s.sectionLabel}>Then Go Deep</h2>
       <Cards items={complex} />
     </main>
   )
@@ -48,16 +44,9 @@ function Cards({ items }: { items: typeof DEMOS }) {
   return (
     <div className={s.grid}>
       {items.map((d) => (
-        <Link
-          key={d.slug}
-          href={`/gallery/${d.slug}`}
-          className={s.card}
-          style={{ ['--accent' as string]: d.accent } as React.CSSProperties}
-        >
-          <span className={s.cardKind}>
-            {d.kind === 'simple' ? 'Simple' : 'Complex'} · {d.theme}
-          </span>
-          <h2 className={s.cardTitle}>{d.title}</h2>
+        <Link key={d.slug} href={`/gallery/${d.slug}`} className={s.card}>
+          <span className={s.cardKind}>{themeLabel(d.theme)} theme</span>
+          <h3 className={s.cardTitle}>{d.title}</h3>
           <p className={s.cardBlurb}>{d.blurb}</p>
           <div className={s.tags}>
             {d.tags.map((t) => (
@@ -66,9 +55,13 @@ function Cards({ items }: { items: typeof DEMOS }) {
               </span>
             ))}
           </div>
-          <span className={s.cardGo}>Open demo →</span>
+          <span className={s.cardGo}>Open Demo →</span>
         </Link>
       ))}
     </div>
   )
+}
+
+function themeLabel(theme: string) {
+  return theme.charAt(0).toUpperCase() + theme.slice(1)
 }

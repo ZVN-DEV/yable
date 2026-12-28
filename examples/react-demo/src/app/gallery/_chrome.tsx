@@ -11,10 +11,9 @@ export function DemoFrame({ slug, children }: { slug: string; children: ReactNod
   const idx = DEMOS.findIndex((d) => d.slug === slug)
   const prev = idx > 0 ? DEMOS[idx - 1] : undefined
   const next = idx < DEMOS.length - 1 ? DEMOS[idx + 1] : undefined
-  const accent = { ['--accent' as string]: demo.accent } as React.CSSProperties
 
   return (
-    <main className={s.frame} style={accent}>
+    <main className={s.frame}>
       <nav className={s.crumbs}>
         <Link href="/gallery">Gallery</Link>
         <span>/</span>
@@ -24,7 +23,9 @@ export function DemoFrame({ slug, children }: { slug: string; children: ReactNod
       <header>
         <div className={s.frameHead}>
           <h1 className={s.frameTitle}>{demo.title}</h1>
-          <span className={s.themeBadge}>{demo.theme} theme</span>
+          <span className={s.themeBadge}>
+            {demo.theme.charAt(0).toUpperCase() + demo.theme.slice(1)} theme
+          </span>
         </div>
         <p className={s.frameBlurb}>{demo.blurb}</p>
         <div className={s.frameTags}>

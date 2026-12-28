@@ -40,7 +40,6 @@ export default function CommitStoriesIndex() {
     <main className={s.page}>
       <div className={s.inner}>
         <header className={s.header}>
-          <span className={s.eyebrow}>Async commits</span>
           <h1 className={s.title}>Commit stories</h1>
           <p className={s.subtitle}>
             Manual QA scenarios for the async cell-commit pipeline. Each one is a live table — edit
@@ -50,9 +49,8 @@ export default function CommitStoriesIndex() {
         </header>
 
         <div className={s.grid}>
-          {stories.map((story, i) => (
+          {stories.map((story) => (
             <Link key={story.slug} href={`/commit-stories/${story.slug}`} className={s.card}>
-              <span className={s.cardIndex}>{String(i + 1).padStart(2, '0')}</span>
               <span className={s.cardTitle}>{story.title}</span>
               <span className={s.cardDetail}>{story.detail}</span>
               <span className={s.cardArrow} aria-hidden="true">
@@ -63,7 +61,7 @@ export default function CommitStoriesIndex() {
         </div>
 
         <nav className={s.backNav}>
-          <Link href="/">← Back to home</Link>
+          <Link href="/">← Back to Home</Link>
         </nav>
       </div>
     </main>

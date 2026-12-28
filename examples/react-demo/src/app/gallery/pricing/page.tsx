@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useTable, Table, createColumnHelper, type CellContext } from '@zvndev/yable-react'
 import { planRows, type PlanRow, type PlanCell } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 const col = createColumnHelper<PlanRow>()
 
@@ -22,7 +23,7 @@ export default function PricingDemo() {
         size: 280,
         cell: (ctx) => (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontWeight: 550 }}>{ctx.getValue() as string}</span>
+            <span style={{ fontWeight: 500 }}>{ctx.getValue() as string}</span>
             <span style={{ fontSize: 11, color: 'var(--yable-text-muted, #999)' }}>
               {ctx.row.original.group}
             </span>
@@ -61,7 +62,7 @@ export default function PricingDemo() {
   return (
     <DemoFrame slug="pricing">
       <Table table={table} className="yable-theme-mono" bordered />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         A pricing matrix is just a table with opinionated cells — custom <code>cell</code> renderers
         for ✓/—, per-column <code>cellStyle</code> to spotlight the Pro tier, and sorting turned
         off.

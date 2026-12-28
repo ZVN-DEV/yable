@@ -68,7 +68,7 @@ export default function VirtualizedDemo() {
         </span>
       </div>
       <Table table={table} className="yable-theme-mono" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         <code>enableVirtualization</code> renders only the ~20 rows in view (plus overscan). Sorting
         and the global filter run across all {TOTAL.toLocaleString()} rows — scroll and type freely.
       </p>

@@ -36,7 +36,7 @@ export default function GroupingDemo() {
         size: 110,
         cell: (c: CellContext<Sale, number>) => pct(c.getValue()),
         aggregationFn: 'mean',
-        aggregatedCell: (c) => <em>{pct(c.getValue())}</em>,
+        aggregatedCell: (c) => <strong>{pct(c.getValue())}</strong>,
       }),
     ],
     [],
@@ -66,7 +66,7 @@ export default function GroupingDemo() {
         </span>
       </div>
       <Table table={table} className="yable-theme-ocean" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <p className={s.note}>
         Set <code>initialState.grouping = [&apos;region&apos;, &apos;category&apos;]</code> and give
         a column an <code>aggregationFn</code> — group headers roll up <code>sum</code>{' '}
         revenue/units and <code>mean</code> margin automatically. New in 0.6.0.

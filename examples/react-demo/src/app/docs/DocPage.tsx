@@ -10,11 +10,13 @@ export function DocPage({ source }: { source: string }) {
     <div className={s.prose}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[
-          rehypeSlug,
-          [rehypeHighlight, { detect: true, ignoreMissing: true }],
-        ]}
+        rehypePlugins={[rehypeSlug, [rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
+          table: ({ children, ...rest }) => (
+            <div className={s.tableWrap}>
+              <table {...rest}>{children}</table>
+            </div>
+          ),
           a: ({ href, children, ...rest }) => {
             const rewritten = rewriteMarkdownLink(href)
             const isExternal = rewritten?.startsWith('http')

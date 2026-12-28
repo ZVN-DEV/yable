@@ -92,7 +92,7 @@ const columnHelper = createColumnHelper<Row>()
 const columns = [
   columnHelper.accessor('id', { header: '#', size: 80, enableSorting: true }),
   columnHelper.accessor('name', { header: 'Name', size: 170, enableSorting: true }),
-  columnHelper.accessor('email', { header: 'Email', size: 240, enableSorting: true }),
+  columnHelper.accessor('email', { header: 'Email', size: 288, enableSorting: true }),
   columnHelper.accessor('department', { header: 'Department', size: 140, enableSorting: true }),
   columnHelper.accessor('role', { header: 'Role', size: 130, enableSorting: true }),
   columnHelper.accessor('salary', {
@@ -209,10 +209,7 @@ export default function BenchmarkPage() {
   return (
     <main className={s.page}>
       <header className={s.header}>
-        <span className={s.eyebrow}>Scale benchmark</span>
-        <h1 className={s.title}>
-          {rowCount.toLocaleString()} rows. <span className={s.accent}>Virtualized.</span>
-        </h1>
+        <h1 className={s.title}>{rowCount.toLocaleString()} rows, virtualized.</h1>
         <p className={s.subtitle}>
           The whole dataset lives in state; only the visible window is mounted to the DOM. Sort,
           scroll, and resize stay smooth at a scale that would freeze a naïvely-rendered table.
@@ -237,15 +234,15 @@ export default function BenchmarkPage() {
           ))}
         </div>
         <div className={s.sortGroup}>
-          <span className={s.sortLabel}>Sort {rowCount.toLocaleString()} rows:</span>
+          <span className={s.sortLabel}>Sort all {rowCount.toLocaleString()} rows</span>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('salary')}>
-            by Salary
+            By Salary
           </button>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('name')}>
-            by Name
+            By Name
           </button>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('age')}>
-            by Age
+            By Age
           </button>
         </div>
       </div>

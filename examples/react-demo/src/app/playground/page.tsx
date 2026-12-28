@@ -400,7 +400,7 @@ function buildColumns(
     columnHelper.accessor('age', {
       header: 'Age',
       cellType: 'numeric',
-      size: 70,
+      size: 80,
     }),
     columnHelper.accessor('department', {
       header: 'Department',
@@ -1011,16 +1011,6 @@ export default function PlaygroundPage() {
 
         {showSearch && (
           <div className={s.searchBar}>
-            <svg
-              className={s.searchIcon}
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden
-            >
-              <path d="M10.8 10.8a4.8 4.8 0 1 1 .8-.8l3.2 3.2-.8.8-3.2-3.2Z" fill="currentColor" />
-            </svg>
             <GlobalFilter table={table} placeholder="Search across all columns..." />
           </div>
         )}
@@ -1059,6 +1049,7 @@ export default function PlaygroundPage() {
             config={yableConfig}
             configProfile={tableProfile}
             theme={theme}
+            data-yable-theme={colorScheme}
             striped={striped}
             bordered={bordered}
             compact={compact}

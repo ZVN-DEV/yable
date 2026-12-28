@@ -108,19 +108,19 @@ const columns = [
   columnHelper.accessor('title', {
     header: 'Title',
     cell: (info: any) => <span className={s.cellTitle}>{info.getValue()}</span>,
-    size: 250,
+    size: 300,
     measureRecipe: TITLE_RECIPE,
   }),
   columnHelper.accessor('excerpt', {
     header: 'Excerpt',
     cell: (info: any) => <span className={s.cellExcerpt}>{info.getValue()}</span>,
-    size: 400,
+    size: 528,
     measureRecipe: EXCERPT_RECIPE,
   }),
   columnHelper.accessor('author', {
     header: 'Author',
     cell: (info: any) => <span className={s.cellAuthor}>{info.getValue()}</span>,
-    size: 140,
+    size: 170,
   }),
   columnHelper.accessor('category', {
     header: 'Category',
@@ -131,7 +131,7 @@ const columns = [
   columnHelper.accessor('wordCount', {
     header: 'Words',
     cellType: 'numeric',
-    size: 80,
+    size: 100,
   }),
   columnHelper.accessor('status', {
     header: 'Status',
@@ -248,7 +248,7 @@ export default function PretextDemoPage() {
               className={`${s.btn} ${usePretextMode ? s.btnActive : ''}`}
               onClick={() => setUsePretextMode(true)}
             >
-              Pretext (exact)
+              Pretext (Exact)
             </button>
             <button
               type="button"
@@ -338,7 +338,14 @@ export default function PretextDemoPage() {
 
       {/* ── Table ───────────────────────────────────────────────────── */}
       <div className={s.tableWrap}>
-        <Table table={table} theme="midnight" striped bordered stickyHeader />
+        <Table
+          table={table}
+          theme="midnight"
+          data-yable-theme="dark"
+          striped
+          bordered
+          stickyHeader
+        />
       </div>
 
       {/* ── Explainer ───────────────────────────────────────────────── */}
@@ -346,7 +353,6 @@ export default function PretextDemoPage() {
         <h2 className={s.explainerTitle}>How it works</h2>
         <div className={s.explainerGrid}>
           <div className={s.explainerCard}>
-            <span className={s.explainerStep}>1</span>
             <h3>prepare(text, font)</h3>
             <p>
               Measures every glyph width via Canvas API. One-time cost per unique text+font combo.
@@ -354,7 +360,6 @@ export default function PretextDemoPage() {
             </p>
           </div>
           <div className={s.explainerCard}>
-            <span className={s.explainerStep}>2</span>
             <h3>layout(width, lineHeight)</h3>
             <p>
               Pure arithmetic. Given column width, returns exact pixel height. ~0.0003ms per cell.
@@ -362,7 +367,6 @@ export default function PretextDemoPage() {
             </p>
           </div>
           <div className={s.explainerCard}>
-            <span className={s.explainerStep}>3</span>
             <h3>Prefix sums + binary search</h3>
             <p>
               Pre-computed cumulative heights enable O(log n) scroll position lookup. Instant

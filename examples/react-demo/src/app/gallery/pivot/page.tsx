@@ -11,6 +11,7 @@ import {
 } from '@zvndev/yable-react'
 import { sales, type Sale } from '../_data'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
 type PivotData = Record<string, unknown>
 // Derive the config type from the function so it matches exactly across dist chunks.
@@ -80,8 +81,8 @@ export default function PivotDemo() {
 
   return (
     <DemoFrame slug="pivot">
-      <Table table={pivotTable} className="yable-theme-midnight" bordered />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
+      <Table table={pivotTable} className="yable-theme-midnight" data-yable-theme="dark" bordered />
+      <p className={s.note}>
         <code>getPivotRowModel()</code> cross-tabs {sales.length} sales rows into revenue by{' '}
         <strong>region × quarter</strong>, with a grand-total row — then{' '}
         <code>generatePivotColumnDefs()</code> turns the dynamic columns into a normal{' '}
