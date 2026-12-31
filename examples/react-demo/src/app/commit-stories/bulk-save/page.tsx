@@ -21,9 +21,24 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('email', { header: 'Email', editable: true }),
-  helper.accessor('role', { header: 'Role', editable: true }),
+  helper.accessor('name', {
+    header: 'Name',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
+  helper.accessor('email', {
+    header: 'Email',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
+  helper.accessor('role', {
+    header: 'Role',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
 ]
 
 export default function BulkSaveStory() {
@@ -56,10 +71,9 @@ export default function BulkSaveStory() {
 
   return (
     <main className={s.story}>
-      <h1>Bulk save (autoCommit: false)</h1>
+      <h1>Save several edits together</h1>
       <p>
-        Edit several cells. Nothing commits until you click &quot;Save all&quot;. Pending values
-        stay on screen as draft state.
+        Edit a few cells, then choose Save all. Until then, those changes are drafts in this table.
       </p>
       <button
         type="button"

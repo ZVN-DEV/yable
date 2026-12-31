@@ -17,7 +17,7 @@ const onCommit: OnCommitFn<Lead> = async (patches) => {
       throw new Error('Deal value below $1,000 was rejected')
     }
   }
-  if (Math.random() < 0.2) throw new Error('Network hiccup — retry')
+  if (Math.random() < 0.2) throw new Error('Connection lost. Retry the save.')
 }
 
 export default function CrmDemo() {
@@ -95,10 +95,8 @@ export default function CrmDemo() {
     <DemoFrame slug="crm">
       <Table table={table} className="yable-theme-default" />
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        Click any cell to edit — selects for Stage/Owner, numbers for Value/Probability. Edits
-        commit <strong>optimistically</strong> through <code>onCommit</code>; watch the pending →
-        saved badge. Set a Value under <code>$1,000</code> to force a rejection and the
-        retry/dismiss UI.
+        Enter $900 under Value to trigger a rejection. The server requires at least $1,000. If the
+        connection fails instead, retry the save.
       </p>
     </DemoFrame>
   )

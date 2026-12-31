@@ -115,7 +115,7 @@ export default function AnnualOutput() {
         </label>
         <input
           type="search"
-          placeholder="Find a country"
+          placeholder="Search by country"
           aria-label="Find a country"
           value={table.getState().globalFilter}
           onChange={(e) => {
@@ -123,7 +123,9 @@ export default function AnnualOutput() {
             table.firstPage()
           }}
         />
-        <span className={s.statPill}>{count} economies</span>
+        <span className={s.statPill}>
+          {count} {count === 1 ? 'economy' : 'economies'}
+        </span>
       </div>
       <Table table={table} ariaLabel="Five years of generation" />
       <div className={s.controls}>
@@ -143,7 +145,7 @@ export default function AnnualOutput() {
         </button>
         <span className={s.statPill}>
           Page {count ? table.getState().pagination.pageIndex + 1 : 0} of {table.getPageCount()}.
-          Two dots mean no reported value.
+          Two dots mark missing data.
         </span>
       </div>
     </DemoFrame>

@@ -10,8 +10,8 @@ import s from '../gallery.module.css'
 const lines = [
   { item: 'Cover stock, 300 gsm', rate: 0.42, fixed: 0 },
   { item: 'Text stock, 32 pages', rate: 1.65, fixed: 0 },
-  { item: 'Four-colour offset', rate: 0.76, fixed: 425 },
-  { item: 'Matt laminate', rate: 0.23, fixed: 95 },
+  { item: 'Four-color offset', rate: 0.76, fixed: 425 },
+  { item: 'Matte laminate', rate: 0.23, fixed: 95 },
   { item: 'Saddle stitching', rate: 0.18, fixed: 60 },
   { item: 'Proof and preflight', rate: 0, fixed: 185 },
   { item: 'Packing and delivery', rate: 0.11, fixed: 120 },
@@ -79,7 +79,7 @@ function Estimate() {
     onEditCommit: (changes) => {
       const updated = rates.map((item, i) => ({ ...item, ...changes[i] }))
       if (updated.some((line) => line.rate < 0 || line.fixed < 0)) {
-        setError('Rates and setup costs must be zero or higher.')
+        setError('Enter $0 or more for each rate and setup fee.')
         return
       }
       setError('')
@@ -108,16 +108,16 @@ function Estimate() {
             setError('')
           }}
         >
-          Reset quote
+          Reset prices
         </button>
         <span className={s.statPill} aria-live="polite">
           <b>{money.format(total)}</b> total · {money.format(total / copies)} per copy
         </span>
       </div>
-      <Table table={table} ariaLabel="Catalogue cost estimate in US dollars" />
+      <Table table={table} ariaLabel="Catalog printing estimate in US dollars" />
       <p>
         {error ||
-          'Edit Per copy or Setup. The formula for each line is the unit rate times the print run, plus the one-time setup charge.'}
+          'Edit a rate under Per copy or a fee under Setup. Each line costs the rate times the number of copies, plus the setup fee.'}
       </p>
     </DemoFrame>
   )

@@ -10,9 +10,9 @@ import '@zvndev/yable-themes/rose.css'
 import '@zvndev/yable-themes/mono.css'
 
 export const metadata: Metadata = {
-  title: 'Gallery · Yable table examples',
+  title: 'React table examples',
   description:
-    'Interactive Yable examples for large datasets, pivots, grouped totals, editable formulas and mobile layouts.',
+    'Try five React tables with real tasks, including comparing energy production, checking freight charges and estimating print costs.',
 }
 
 export default function GalleryLayout({ children }: { children: React.ReactNode }) {

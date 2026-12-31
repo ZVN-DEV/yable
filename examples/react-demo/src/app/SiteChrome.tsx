@@ -77,8 +77,8 @@ function SiteHeader() {
             </svg>
           </a>
         </nav>
-        <Link href="/docs/quickstart" data-lf="cta.docs" className={s.start}>
-          Get started ↗
+        <Link href="/#install" data-lf="cta.install" className={s.start}>
+          Install Yable
         </Link>
         <button
           ref={toggle}
@@ -120,35 +120,35 @@ function SiteFooter() {
         <div>
           <Wordmark />
           <p>
-            Open source under MIT.
+            Free under the MIT license.
             <br />
-            Made by <a href="https://github.com/ZVN-DEV">ZVN DEV</a>.
+            Built by <a href="https://github.com/ZVN-DEV">ZVN DEV</a>.
           </p>
         </div>
-        <nav aria-label="Resources">
-          <h2>Resources</h2>
-          <Link href="/docs">Docs</Link>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <Link href="/docs/quickstart">React quickstart</Link>
           <Link href="/docs/api">API reference</Link>
-          <Link href="/docs/features">Features</Link>
-          <Link href="/docs/async-commits">Async commits</Link>
+          <Link href="/docs/features">Table features</Link>
+          <Link href="/docs/async-commits">Saving to an API</Link>
         </nav>
-        <nav aria-label="Try Yable">
-          <h2>Try Yable</h2>
+        <nav aria-label="Explore">
+          <h2>Explore</h2>
           <Link href="/gallery">Examples</Link>
           <Link href="/playground">Playground</Link>
           <Link href="/drag-lab" data-lf="cta.drag_lab">
-            Drag lab
+            Drag and drop
           </Link>
-          <Link href="/benchmark">Benchmark</Link>
+          <Link href="/benchmark">Performance test</Link>
         </nav>
-        <nav aria-label="More examples">
-          <h2>More examples</h2>
-          <Link href="/pretext-demo">Pretext</Link>
-          <Link href="/tailwind-demo">Tailwind CSS</Link>
-          <Link href="/commit-stories">Commit stories</Link>
+        <nav aria-label="Guides">
+          <h2>Guides</h2>
+          <Link href="/pretext-demo">Row heights with Pretext</Link>
+          <Link href="/tailwind-demo">Styling with Tailwind</Link>
+          <Link href="/commit-stories">Save and retry demos</Link>
         </nav>
-        <nav aria-label="Packages">
-          <h2>Source</h2>
+        <nav aria-label="Project links">
+          <h2>Project</h2>
           <a href={github}>GitHub ↗</a>
           <a href={npm} data-lf={path.startsWith('/docs') ? 'docs.npm' : undefined}>
             npm ↗

@@ -22,9 +22,9 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('email', { header: 'Email', editable: true }),
-  helper.accessor('role', { header: 'Role', editable: true }),
+  helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('email', { header: 'Email', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('role', { header: 'Role', editable: true, editConfig: { type: 'text' } }),
 ]
 
 export default function FlakyNetworkStory() {
@@ -62,10 +62,10 @@ export default function FlakyNetworkStory() {
 
   return (
     <main className={s.story}>
-      <h1>Flaky network: 50% failure rate</h1>
+      <h1>Retry a failed save</h1>
       <p>
-        Click a cell, type a new value, press Enter. Half the time it will succeed (cell clears),
-        half the time it will go red. Click ↻ to retry, × to dismiss.
+        Edit an email address and press Enter. The simulated server rejects half of all requests at
+        random. If the save fails, use ↻ to retry or × to dismiss the error.
       </p>
       <Table table={table} />
     </main>

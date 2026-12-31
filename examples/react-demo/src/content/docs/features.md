@@ -1,6 +1,6 @@
-# Feature Documentation
+# Configure your table
 
-Detailed guide for every Yable feature. Each section explains what the feature does, how to enable it, a code example, and relevant notes.
+Choose the behavior you want to add, then use the code sample to try it with your rows and columns.
 
 ---
 

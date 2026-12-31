@@ -69,7 +69,7 @@ function heading(label: string) {
       <button
         type="button"
         className={s.heading}
-        title="Sort with Enter or move with Alt + left or right"
+        title="Press Enter to sort. Use Alt + Left or Right to move this column."
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
         onKeyDown={(event) => {
           if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
@@ -112,7 +112,7 @@ export const columns = [
     cellClassName: (c) => (c.getValue() !== sum(original.get(c.row.id)!) ? s.edited : ''),
   }),
   col.accessor('history', {
-    header: '2000–24',
+    header: '2000–2024',
     size: 134,
     enableSorting: false,
     enableGlobalFilter: false,

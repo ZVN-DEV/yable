@@ -37,7 +37,7 @@ export default function LeaderboardDemo() {
         cellType: 'badge',
         cellTypeProps: { variant: 'accent', appearance: 'soft' },
       }),
-      col.accessor('level', { header: 'Lvl', size: 80, cellType: 'numeric' }),
+      col.accessor('level', { header: 'Level', size: 80, cellType: 'numeric' }),
       col.accessor('winRate', {
         header: 'Win rate',
         size: 160,
@@ -47,7 +47,7 @@ export default function LeaderboardDemo() {
       col.accessor('streak', {
         header: 'Streak',
         size: 100,
-        cell: (ctx) => <span>{(ctx.getValue() as number) > 0 ? `🔥 ${ctx.getValue()}` : '—'}</span>,
+        cell: (ctx) => <span>{(ctx.getValue() as number) > 0 ? `🔥 ${ctx.getValue()}` : '0'}</span>,
       }),
       col.accessor('score', {
         header: 'Score',
@@ -70,8 +70,8 @@ export default function LeaderboardDemo() {
     <DemoFrame slug="leaderboard">
       <Table table={table} className="yable-theme-rose" striped />
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        Click a header to re-sort — the rank column reads <code>row.index</code>, so medals follow
-        the live order.
+        The medal shows a player’s original rank. Sorting changes the order of the rows, so you can
+        see where the medalists stand on other measures.
       </p>
     </DemoFrame>
   )

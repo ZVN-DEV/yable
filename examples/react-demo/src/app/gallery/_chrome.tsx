@@ -10,7 +10,7 @@ export function DemoFrame({ slug, children }: { slug: string; children: ReactNod
   return (
     <main className={s.frame}>
       <Link className={s.back} href="/gallery">
-        ← Examples
+        ← All examples
       </Link>
       <header>
         <h1>{demo.title}</h1>
@@ -29,9 +29,9 @@ export function DemoFrame({ slug, children }: { slug: string; children: ReactNod
       </div>
       <div className={s.stage}>{children}</div>
       <nav className={s.nav}>
-        <Link href="/docs/features">Feature reference</Link>
+        <Link href="/docs/features">Browse table features</Link>
         {i >= 0 && next ? (
-          <Link href={'/gallery/' + next.slug}>{next.title} →</Link>
+          <Link href={'/gallery/' + next.slug}>Next: {next.title} →</Link>
         ) : (
           <Link href="/gallery">All examples →</Link>
         )}

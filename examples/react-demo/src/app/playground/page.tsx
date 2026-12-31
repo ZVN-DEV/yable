@@ -223,9 +223,9 @@ type CellProfileId = 'default' | 'RichItem' | 'MutedMeta' | 'StrongMetric'
 /* ── Config Designer ─────────────────────────────────────────────────────── */
 
 const TABLE_PROFILES: Record<TableProfileId, { label: string; description: string }> = {
-  default: { label: 'Default', description: 'Site-wide table settings' },
-  compactVariant: { label: 'Compact variant', description: 'Reusable dense profile' },
-  reviewGrid: { label: 'Review grid', description: 'Wide profile with sticky headers' },
+  default: { label: 'Default', description: 'Use the default table styles' },
+  compactVariant: { label: 'Compact table', description: 'Fit more rows on screen' },
+  reviewGrid: { label: 'Review grid', description: 'Keep headings visible as you scroll' },
 }
 
 const CELL_PROFILES: Record<CellProfileId, { label: string; description: string }> = {
@@ -511,7 +511,7 @@ export default function PlaygroundPage() {
   const [serverOverrides, setServerOverrides] = useState(() => new Map<number, Partial<Employee>>())
   const serverOverridesRef = useRef(serverOverrides)
   const [serverLog, setServerLog] = useState<string[]>([
-    'Client mode renders local rows. Server mode controls sorting, filtering, paging, and row updates through fetch callbacks.',
+    'The mock server handles search, sorting and page requests.',
   ])
   const tableContainerRef = useRef<HTMLDivElement>(null)
   const data = dataMode === 'server' ? serverRows : clientData
@@ -721,7 +721,7 @@ export default function PlaygroundPage() {
     setServerOverrides((prev) => new Map(prev).set(id, { ...prev.get(id), ...patch }))
     setServerRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)))
     setServerLog((prev) => [
-      'Eagerly updated row 800; loaded windows patch immediately and future fetches hydrate from server overrides.',
+      'Updated row 800. The next request for that row will use the new values.',
       ...prev,
     ])
   }, [])
@@ -761,20 +761,20 @@ export default function PlaygroundPage() {
         aria-controls="table-options"
         onClick={() => setOptionsOpen(!optionsOpen)}
       >
-        Table settings <span>{optionsOpen ? 'Close' : 'Open'}</span>
+        Customize table <span>{optionsOpen ? 'Close' : 'Open'}</span>
       </button>
       <aside className={s.panel} id="table-options" data-open={optionsOpen}>
         <div className={s.panelHeader}>
-          <h1 className={s.panelTitle}>Yable Playground</h1>
-          <p className={s.panelSub}>Interactive sample data</p>
+          <h1 className={s.panelTitle}>Customize a table</h1>
+          <p className={s.panelSub}>Preview changes on sample employee data.</p>
         </div>
 
-        <Section title="Mode">
+        <Section title="Controls">
           <div className={s.toggleRow}>
             <ToggleButton
               active={designerMode === 'simple'}
               onClick={() => setDesignerMode('simple')}
-              label="Simple"
+              label="Basic"
             />
             <ToggleButton
               active={designerMode === 'advanced'}
@@ -802,7 +802,7 @@ export default function PlaygroundPage() {
           </div>
         </Section>
 
-        {/* Color Scheme */}
+        {/* Color scheme */}
         <Section title="Color Scheme">
           <div className={s.toggleRow}>
             <ToggleButton
@@ -818,7 +818,7 @@ export default function PlaygroundPage() {
           </div>
         </Section>
 
-        {/* Table Props */}
+        {/* Table layout */}
         <Section title="Table Props">
           <div className={s.profileStack}>
             {Object.entries(TABLE_PROFILES).map(([id, item]) => (
@@ -833,16 +833,16 @@ export default function PlaygroundPage() {
               </button>
             ))}
           </div>
-          <Switch label="Striped" checked={striped} onChange={setStriped} />
-          <Switch label="Bordered" checked={bordered} onChange={setBordered} />
-          <Switch label="Compact" checked={compact} onChange={setCompact} />
-          <Switch label="Sticky Header" checked={stickyHeader} onChange={setStickyHeader} />
-          <Switch label="Footer" checked={showFooter} onChange={setShowFooter} />
+          <Switch label="Alternate row colors" checked={striped} onChange={setStriped} />
+          <Switch label="Cell borders" checked={bordered} onChange={setBordered} />
+          <Switch label="Compact rows" checked={compact} onChange={setCompact} />
+          <Switch label="Keep header in view" checked={stickyHeader} onChange={setStickyHeader} />
+          <Switch label="Show table footer" checked={showFooter} onChange={setShowFooter} />
         </Section>
 
         {designerMode === 'advanced' && (
           <>
-            <Section title="Column Defaults">
+            <Section title="Column defaults">
               <NumberControl
                 label="Default width"
                 value={defaultColumnSize}
@@ -855,7 +855,7 @@ export default function PlaygroundPage() {
                 <ToggleButton
                   active={rowHeight === 'comfortable'}
                   onClick={() => setRowHeight('comfortable')}
-                  label="Comfort"
+                  label="Roomy"
                 />
                 <ToggleButton
                   active={rowHeight === 'compact'}
@@ -865,7 +865,7 @@ export default function PlaygroundPage() {
               </div>
             </Section>
 
-            <Section title="Column Cell Configs">
+            <Section title="Cell styles by column">
               {['name', 'email', 'department', 'salary', 'completion'].map((columnId) => (
                 <SelectControl
                   key={columnId}
@@ -881,7 +881,7 @@ export default function PlaygroundPage() {
                 />
               ))}
               <Switch
-                label="Inline name override"
+                label="Highlight employee names"
                 checked={specialNameOverride}
                 onChange={setSpecialNameOverride}
               />
@@ -890,44 +890,44 @@ export default function PlaygroundPage() {
         )}
 
         {/* Features */}
-        <Section title="Features">
-          <Switch label="Search / Filter" checked={showSearch} onChange={setShowSearch} />
+        <Section title="Table behavior">
+          <Switch label="Show search box" checked={showSearch} onChange={setShowSearch} />
           <Switch
-            label="Pagination"
+            label="Show page controls"
             checked={dataMode === 'server' ? false : showPagination}
             onChange={setShowPagination}
           />
-          <Switch label="Selection Column" checked={showSelection} onChange={setShowSelection} />
+          <Switch label="Show row checkboxes" checked={showSelection} onChange={setShowSelection} />
           <Switch
-            label="Row Click Selection"
+            label="Select rows on click"
             checked={rowClickSelection}
             onChange={setRowClickSelection}
           />
           <Switch
-            label="Cell Range Selection"
+            label="Select a range of cells"
             checked={cellSelection}
             onChange={setCellSelection}
           />
-          <Switch label="Inline Editing" checked={editMode} onChange={setEditMode} />
+          <Switch label="Edit cells in place" checked={editMode} onChange={setEditMode} />
           <Switch
-            label="Row Grouping (by Dept)"
+            label="Group by department"
             checked={dataMode === 'server' ? false : showGrouping}
             onChange={setShowGrouping}
           />
         </Section>
 
         {/* Dataset */}
-        <Section title="Dataset">
+        <Section title="Sample data">
           <div className={s.toggleRow}>
             <ToggleButton
               active={dataMode === 'client'}
               onClick={() => setDataMode('client')}
-              label="Client"
+              label="Local"
             />
             <ToggleButton
               active={dataMode === 'server'}
               onClick={() => setDataMode('server')}
-              label="Server"
+              label="Mock server"
             />
           </div>
           <div className={s.datasetGrid}>
@@ -945,13 +945,13 @@ export default function PlaygroundPage() {
           </div>
           {dataMode === 'server' && (
             <div className={s.serverMini}>
-              <span>{SERVER_TOTAL_ROWS.toLocaleString()} remote rows</span>
-              <span>{SERVER_PAGE_SIZE} rows per fetch</span>
+              <span>{SERVER_TOTAL_ROWS.toLocaleString()} sample rows</span>
+              <span>{SERVER_PAGE_SIZE} rows per request</span>
             </div>
           )}
         </Section>
 
-        {/* Live Stats */}
+        {/* Current table */}
         <Section title="Live Stats">
           <div className={s.statGrid}>
             <Stat label={dataMode === 'server' ? 'Loaded' : 'Rows'} value={String(data.length)} />
@@ -978,19 +978,15 @@ export default function PlaygroundPage() {
       <main className={s.stage}>
         <div className={s.stageHeader}>
           <div className={s.stageInfo}>
-            <span className={s.stageThemeLabel}>{TABLE_PROFILES[tableProfile].label}</span>
+            <span className={s.stageThemeLabel}>Employee directory</span>
             <span className={s.stagePropList}>
               {[
-                tableProfile !== 'default' && `profile:${tableProfile}`,
-                striped && 'striped',
-                bordered && 'bordered',
-                compact && 'compact',
-                stickyHeader && 'stickyHeader',
-                editMode && 'editable',
-                dataMode === 'server' && 'serverMode',
+                TABLE_PROFILES[tableProfile].label,
+                dataMode === 'server' ? 'Mock server' : 'Sample data',
+                editMode && 'Editing on',
               ]
                 .filter(Boolean)
-                .join(' + ') || 'default'}
+                .join(' · ')}
             </span>
           </div>
 
@@ -1012,17 +1008,20 @@ export default function PlaygroundPage() {
 
         {showSearch && (
           <div className={s.searchBar}>
-            <GlobalFilter table={table} placeholder="Search across all columns..." />
+            <GlobalFilter
+              table={table}
+              placeholder="Search employees by name, role or department"
+            />
           </div>
         )}
 
         {dataMode === 'server' && (
           <div className={s.serverBar}>
             <div>
-              <strong>Server mode</strong>
+              <strong>Simulated server</strong>
               <span>
-                Manual sorting/filtering, cursor fetches, auto-load on scroll, and eager row updates
-                use the same table + column definitions.
+                Scroll to load more rows. Change the sort order or search term to request a new
+                page.
               </span>
             </div>
             <div className={s.serverActions}>
@@ -1032,13 +1031,13 @@ export default function PlaygroundPage() {
                 onClick={handleLoadMoreServerRows}
                 disabled={!serverHasMore || serverLoading}
               >
-                {serverLoading ? 'Loading...' : 'Load next page'}
+                {serverLoading ? 'Loading…' : 'Load next page'}
               </button>
               <button type="button" className={s.btnGhost} onClick={handleJumpNearRow800}>
                 Jump near row 800
               </button>
               <button type="button" className={s.btnGhost} onClick={handleEagerUpdateRow800}>
-                Eager update row 800
+                Update row 800
               </button>
             </div>
           </div>
@@ -1063,7 +1062,7 @@ export default function PlaygroundPage() {
         {dataMode === 'server' && (
           <div className={s.serverLog}>
             <div className={s.serverLogHeader}>
-              <span>Server Process</span>
+              <span>Request log</span>
               <span>
                 cursor {serverCursor} / {serverTotal}
               </span>
@@ -1080,11 +1079,11 @@ export default function PlaygroundPage() {
           <div className={s.outputGrid}>
             <section className={`${s.outputPanel} ${s.previewPanel}`}>
               <div className={s.outputHeader}>
-                <h2>Multi-table Preview</h2>
+                <h2>Compare layouts</h2>
               </div>
               <div className={s.previewStack}>
                 <div className={s.previewTable}>
-                  <span>Compact variant</span>
+                  <span>Compact table</span>
                   <Table
                     table={compactPreviewTable}
                     config={yableConfig}
@@ -1101,9 +1100,9 @@ export default function PlaygroundPage() {
                 </div>
               </div>
             </section>
-            <ConfigOutput title="Generated Yable Config" value={generatedConfig.config} />
-            <ConfigOutput title="Row Config" value={generatedConfig.rows} />
-            <ConfigOutput title="Column Cell Configs" value={generatedConfig.cells} />
+            <ConfigOutput title="Table configuration" value={generatedConfig.config} />
+            <ConfigOutput title="Row settings" value={generatedConfig.rows} />
+            <ConfigOutput title="Cell styles by column" value={generatedConfig.cells} />
           </div>
         )}
       </main>

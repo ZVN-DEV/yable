@@ -20,8 +20,8 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('email', { header: 'Email', editable: true }),
+  helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('email', { header: 'Email', editable: true, editConfig: { type: 'text' } }),
 ]
 
 export default function SlowNetworkStory() {
@@ -55,8 +55,11 @@ export default function SlowNetworkStory() {
 
   return (
     <main className={s.story}>
-      <h1>Slow network: 2s delay</h1>
-      <p>Edit a cell and watch the pending opacity for 2 seconds before it commits.</p>
+      <h1>Edit while a save is pending</h1>
+      <p>
+        Change a name and press Enter. The cell stays dim for two seconds while the server saves
+        your edit. You can edit the next row in the meantime.
+      </p>
       <Table table={table} />
     </main>
   )

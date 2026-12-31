@@ -65,8 +65,8 @@ export default function Archive() {
       <div className={s.controls}>
         <input
           type="search"
-          placeholder="Search country or year"
-          aria-label="Search readings"
+          placeholder="Try France or 2020"
+          aria-label="Search by country or year"
           value={state.globalFilter}
           onChange={(e) => table.setGlobalFilter(e.target.value)}
         />
@@ -84,11 +84,14 @@ export default function Archive() {
         </label>
         <span className={s.statPill} aria-live="polite">
           <b>{table.getRowModel().rows.length.toLocaleString('en-US')}</b> of{' '}
-          {readings.length.toLocaleString('en-US')} readings
+          {readings.length.toLocaleString('en-US')} records
         </span>
       </div>
       <Table table={table} ariaLabel="Generation archive" stickyHeader />
-      <p>2000 to 2024. Missing readings are omitted. Zero is a reported value.</p>
+      <p>
+        The archive covers 2000 through 2024. It includes reported zeros and skips years with no
+        reading.
+      </p>
     </DemoFrame>
   )
 }

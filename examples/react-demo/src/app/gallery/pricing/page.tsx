@@ -10,7 +10,7 @@ const col = createColumnHelper<PlanRow>()
 function planCell(ctx: CellContext<PlanRow, PlanCell>) {
   const v = ctx.getValue()
   if (v === true) return <span style={{ color: '#16a34a', fontWeight: 700 }}>✓</span>
-  if (v === false) return <span style={{ opacity: 0.35 }}>—</span>
+  if (v === false) return <span>Not included</span>
   return <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{String(v)}</strong>
 }
 
@@ -36,7 +36,7 @@ export default function PricingDemo() {
         cellStyle: { textAlign: 'center' },
       }),
       col.accessor('pro', {
-        header: () => <span style={{ color: '#635bff', fontWeight: 700 }}>Pro · popular</span>,
+        header: () => <span style={{ color: '#635bff', fontWeight: 700 }}>Pro</span>,
         size: 140,
         cell: planCell,
         cellStyle: { background: 'rgba(99,91,255,0.07)', textAlign: 'center' },
@@ -62,9 +62,8 @@ export default function PricingDemo() {
     <DemoFrame slug="pricing">
       <Table table={table} className="yable-theme-mono" bordered />
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        A pricing matrix is just a table with opinionated cells — custom <code>cell</code> renderers
-        for ✓/—, per-column <code>cellStyle</code> to spotlight the Pro tier, and sorting turned
-        off.
+        The Pro column uses a tinted background so you can follow it down the table. These example
+        plans do not describe Yable pricing.
       </p>
     </DemoFrame>
   )

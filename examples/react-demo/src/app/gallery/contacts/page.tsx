@@ -55,7 +55,7 @@ export default function ContactsDemo() {
   return (
     <DemoFrame slug="contacts">
       <div style={{ marginBottom: 14, maxWidth: 320 }}>
-        <GlobalFilter table={table} placeholder="Search contacts…" />
+        <GlobalFilter table={table} placeholder="Name, role or department" />
       </div>
       <Table table={table} className="yable-theme-stripe" striped />
       <div style={{ marginTop: 14 }}>

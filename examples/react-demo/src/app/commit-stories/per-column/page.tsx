@@ -25,7 +25,10 @@ export default function PerColumnStory() {
 
   const tableOnCommit = useMemo(
     () => async (patches: CellPatch<Item>[]) => {
-      setLog((l) => [...l, `table.onCommit called with ${patches.length} patch(es)`])
+      setLog((l) => [
+        ...l,
+        `table.onCommit: ${patches.length} ${patches.length === 1 ? 'change' : 'changes'}`,
+      ])
       await new Promise((r) => setTimeout(r, 400))
       setData((rows) =>
         rows.map((row) => {
@@ -41,11 +44,16 @@ export default function PerColumnStory() {
   )
 
   const avatarColumnCommit = useMemo(
-    () => async (patch: CellPatch<Item, string>) => {
-      setLog((l) => [...l, `avatar.commit called for ${patch.rowId}`])
+    () => async (update: CellPatch<Item, string> | CellPatch<Item, string>[]) => {
+      // The coordinator batches edits by handler, including column overrides.
+      const patches = Array.isArray(update) ? update : [update]
+      setLog((lines) => [...lines, ...patches.map((p) => `avatar.commit: row ${p.rowId}`)])
       await new Promise((r) => setTimeout(r, 1000))
       setData((rows) =>
-        rows.map((row) => (row.id === patch.rowId ? { ...row, avatar: patch.value } : row)),
+        rows.map((row) => {
+          const patch = patches.find((p) => p.rowId === row.id)
+          return patch ? { ...row, avatar: patch.value } : row
+        }),
       )
     },
     [],
@@ -53,12 +61,13 @@ export default function PerColumnStory() {
 
   const columns = useMemo(
     () => [
-      helper.accessor('name', { header: 'Name', editable: true }),
+      helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
       helper.accessor('avatar', {
-        header: 'Avatar (per-column commit)',
+        header: 'Avatar',
         editable: true,
+        editConfig: { type: 'text' },
         commit: avatarColumnCommit,
-      }) as any,
+      }),
     ],
     [avatarColumnCommit],
   )
@@ -73,14 +82,15 @@ export default function PerColumnStory() {
 
   return (
     <main className={s.story}>
-      <h1>Per-column commit override</h1>
+      <h1>Save avatars separately</h1>
       <p>
-        Editing &quot;Name&quot; routes through the table-level <code>onCommit</code>. Editing
-        &quot;Avatar&quot; routes through the column-level <code>commit</code>. Edit one of each in
-        quick succession to see they fire in parallel.
+        Edit a name, then change the avatar filename. The log shows which edits use the table’s save
+        handler and which use the Avatar column’s handler.
       </p>
       <Table table={table} />
-      <pre style={{ marginTop: 16, fontSize: 12 }}>{log.join('\n') || '(no calls yet)'}</pre>
+      <pre style={{ marginTop: 16, fontSize: 12 }}>
+        {log.join('\n') || 'Edit a name or filename to see the save log.'}
+      </pre>
     </main>
   )
 }

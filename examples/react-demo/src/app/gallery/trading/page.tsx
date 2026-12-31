@@ -122,9 +122,8 @@ export default function TradingDemo() {
     <DemoFrame slug="trading">
       <Table table={table} className="yable-theme-midnight" />
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        Prices tick every ~1.1s; each <code>&lt;PriceCell&gt;</code> flashes green/red on change.
-        The <strong>Symbol</strong> column is pinned left (<code>columnPinning</code>) and stays put
-        as you scroll — drag across the number cells to select a range.
+        Each flash marks a price change in the simulated feed. Drag across the numbers to select a
+        range.
       </p>
     </DemoFrame>
   )

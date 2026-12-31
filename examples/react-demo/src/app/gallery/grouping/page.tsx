@@ -52,7 +52,7 @@ const columns = [
   col.accessor('quote', { header: 'Quoted', ...cost }),
   col.accessor('billed', { header: 'Invoiced', ...cost }),
   col.accessor('variance', { header: 'Variance', ...cost, enableSorting: false }),
-  col.accessor('reason', { header: 'Adjustment', size: 156 }),
+  col.accessor('reason', { header: 'Reason', size: 156 }),
 ]
 export default function Freight() {
   const narrow = useNarrow()
@@ -108,7 +108,7 @@ export default function Freight() {
         </button>
         <span className={s.statPill}>
           {rows.length} bills ·{' '}
-          <b>{usd.format(rows.reduce((n, b) => n + b.variance, 0))} over quote</b>
+          <b>{usd.format(rows.reduce((n, b) => n + b.variance, 0))} above quote</b>
         </span>
       </div>
       <Table table={table} ariaLabel="Freight bills in US dollars" />

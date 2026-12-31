@@ -87,14 +87,13 @@ export function SidebarNav({ docs }: SidebarNavProps) {
 
         <div className={s.navFooter}>
           <p className={s.navFooterText}>
-            Docs are mirrored from{' '}
             <a
               href="https://github.com/ZVN-DEV/yable/tree/main/docs"
               target="_blank"
               rel="noreferrer"
               className={s.navFooterLink}
             >
-              github.com/ZVN-DEV/yable/docs
+              View the docs on GitHub
             </a>
           </p>
         </div>

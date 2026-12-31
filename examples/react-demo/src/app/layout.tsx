@@ -25,11 +25,11 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yable-demo.vercel.app'),
   title: {
-    default: 'Yable — The open-source React data table',
+    default: 'Yable | Open-source React data grid',
     template: '%s · Yable',
   },
   description:
-    'Open-source TypeScript data table with pivot tables, formulas, fill handle, clipboard, undo/redo, and async commits. MIT-licensed AG Grid alternative.',
+    'Build editable React tables with Yable. Paste spreadsheet data, calculate totals and save changes to your API. Free and open source under the MIT license.',
   openGraph: {
     type: 'website',
     siteName: 'Yable',

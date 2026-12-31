@@ -212,8 +212,8 @@ export default function PretextDemoPage() {
       {/* ── Header ──────────────────────────────────────────────────── */}
       <header className={s.header}>
         <div className={s.headerLeft}>
-          <h1 className={s.title}>Pretext + Yable</h1>
-          <p className={s.subtitle}>Pixel-perfect variable-height virtualization</p>
+          <h1 className={s.title}>Fit rows to their text</h1>
+          <p className={s.subtitle}>Compare Pretext with fixed row heights</p>
         </div>
         <div className={s.headerRight}>
           <a href="/playground" className={s.backLink}>
@@ -241,21 +241,21 @@ export default function PretextDemoPage() {
         </div>
 
         <div className={s.controlGroup}>
-          <label className={s.controlLabel}>Mode</label>
+          <label className={s.controlLabel}>Row height</label>
           <div className={s.btnGroup}>
             <button
               type="button"
               className={`${s.btn} ${usePretextMode ? s.btnActive : ''}`}
               onClick={() => setUsePretextMode(true)}
             >
-              Pretext (exact)
+              Fit to text
             </button>
             <button
               type="button"
               className={`${s.btn} ${!usePretextMode ? s.btnActive : ''}`}
               onClick={() => setUsePretextMode(false)}
             >
-              Fixed 40px
+              Fixed at 40 px
             </button>
           </div>
         </div>
@@ -272,31 +272,31 @@ export default function PretextDemoPage() {
             <div className={s.stat}>
               <span className={s.statLabel}>prepare()</span>
               <span className={`${s.statValue} ${s.statHighlight}`}>
-                {pretextReady ? `${prepareTimeMs.toFixed(1)}ms` : '...'}
+                {pretextReady ? `${prepareTimeMs.toFixed(1)} ms` : '…'}
               </span>
             </div>
             <div className={s.stat}>
               <span className={s.statLabel}>layout()</span>
               <span className={`${s.statValue} ${s.statHighlight}`}>
-                {pretextReady ? `${layoutTimeMs.toFixed(2)}ms` : '...'}
+                {pretextReady ? `${layoutTimeMs.toFixed(2)} ms` : '…'}
               </span>
             </div>
             <div className={s.stat}>
-              <span className={s.statLabel}>Total Height</span>
+              <span className={s.statLabel}>Total height</span>
               <span className={s.statValue}>
-                {pretextReady ? `${Math.round(pretextTotalHeight).toLocaleString()}px` : '...'}
+                {pretextReady ? `${Math.round(pretextTotalHeight).toLocaleString()} px` : '…'}
               </span>
             </div>
             {heightStats && (
               <>
                 <div className={s.stat}>
-                  <span className={s.statLabel}>Height Range</span>
+                  <span className={s.statLabel}>Height range</span>
                   <span className={s.statValue}>
-                    {heightStats.min}–{heightStats.max}px
+                    {heightStats.min}–{heightStats.max} px
                   </span>
                 </div>
                 <div className={s.stat}>
-                  <span className={s.statLabel}>Unique Heights</span>
+                  <span className={s.statLabel}>Distinct heights</span>
                   <span className={s.statValue}>{heightStats.uniqueHeights}</span>
                 </div>
               </>
@@ -305,15 +305,15 @@ export default function PretextDemoPage() {
         ) : (
           <>
             <div className={s.stat}>
-              <span className={s.statLabel}>Row Height</span>
-              <span className={s.statValue}>40px (fixed)</span>
+              <span className={s.statLabel}>Row height</span>
+              <span className={s.statValue}>40 px</span>
             </div>
             <div className={s.stat}>
-              <span className={s.statLabel}>Total Height</span>
-              <span className={s.statValue}>{(data.length * 40).toLocaleString()}px</span>
+              <span className={s.statLabel}>Total height</span>
+              <span className={s.statValue}>{(data.length * 40).toLocaleString()} px</span>
             </div>
             <div className={s.stat}>
-              <span className={s.statLabel}>Unique Heights</span>
+              <span className={s.statLabel}>Distinct heights</span>
               <span className={s.statValue}>1</span>
             </div>
           </>
@@ -325,13 +325,12 @@ export default function PretextDemoPage() {
         {usePretextMode ? (
           <>
             <span className={s.modeDot} />
-            Pretext: Every row height pre-computed before render. No DOM measurement. No scroll
-            jitter.
+            Pretext uses the text and column width to calculate how much space each row needs.
           </>
         ) : (
           <>
             <span className={s.modeDotFixed} />
-            Fixed 40px: Text clips. Every row same height. Standard approach.
+            Each row gets 40 pixels. Look for cut-off text in the Excerpt column.
           </>
         )}
       </div>
@@ -343,30 +342,29 @@ export default function PretextDemoPage() {
 
       {/* ── Explainer ───────────────────────────────────────────────── */}
       <div className={s.explainer}>
-        <h2 className={s.explainerTitle}>How it works</h2>
+        <h2 className={s.explainerTitle}>How Yable sizes rows with Pretext</h2>
         <div className={s.explainerGrid}>
           <div className={s.explainerCard}>
             <span className={s.explainerStep}>1</span>
             <h3>prepare(text, font)</h3>
             <p>
-              Measures every glyph width via Canvas API. One-time cost per unique text+font combo.
-              Cached across cells.
+              Pretext measures the text in the selected font and keeps those measurements for reuse.
             </p>
           </div>
           <div className={s.explainerCard}>
             <span className={s.explainerStep}>2</span>
             <h3>layout(width, lineHeight)</h3>
             <p>
-              Pure arithmetic. Given column width, returns exact pixel height. ~0.0003ms per cell.
-              50k cells in 15ms.
+              The column width determines where the lines wrap. The number of lines and the line
+              height determine how tall the cell needs to be.
             </p>
           </div>
           <div className={s.explainerCard}>
             <span className={s.explainerStep}>3</span>
-            <h3>Prefix sums + binary search</h3>
+            <h3>Find the first visible row</h3>
             <p>
-              Pre-computed cumulative heights enable O(log n) scroll position lookup. Instant
-              scrollTo for any row.
+              Yable adds up the row heights. As you scroll, it searches those totals to find the row
+              at the top of the screen.
             </p>
           </div>
         </div>

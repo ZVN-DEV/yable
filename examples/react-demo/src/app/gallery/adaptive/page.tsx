@@ -179,7 +179,7 @@ export default function AdaptiveDemo() {
             aria-pressed={risk}
             onClick={() => setRisk(!risk)}
           >
-            {risk ? 'Show all accounts' : 'At risk or on watch'}
+            {risk ? 'Show all accounts' : 'Show accounts at risk or on watch'}
           </button>
         </div>
         <div className={s.actions}>
@@ -188,7 +188,7 @@ export default function AdaptiveDemo() {
             aria-label="Filter accounts"
             value={globalFilter}
             onChange={(event) => table.setGlobalFilter(event.target.value)}
-            placeholder="Filter accounts"
+            placeholder="Search accounts"
           />
           <div className={s.segmented} role="group" aria-label="Adaptive card renderer">
             <button
@@ -214,7 +214,7 @@ export default function AdaptiveDemo() {
             ARR high to low
           </button>
           <button type="button" className={s.button} onClick={() => table.resetSorting(true)}>
-            Natural order
+            Reset sort
           </button>
           <span className={s.selectionCount} data-testid="adaptive-selected-count">
             Selected: {selectedCount}
@@ -239,8 +239,8 @@ export default function AdaptiveDemo() {
       />
 
       <p className={s.note}>
-        Open an account for its next action. On a phone, choose Default cards to edit the activity
-        note.
+        ARR means annual recurring revenue. To edit a note on your phone, choose Default cards and
+        tap Latest activity.
       </p>
     </DemoFrame>
   )
@@ -319,7 +319,7 @@ function renderDetailPanel(row: Row<Account>) {
 
   return (
     <div className={s.detailPanel} data-testid={`adaptive-detail-${row.id}`}>
-      <span>Next action for {account.owner}</span>
+      <span>Latest note for {account.owner}</span>
       <strong>{account.activity}</strong>
       <span>
         {account.users} users · ${(account.arr / account.users).toFixed(0)} per user per year

@@ -234,7 +234,7 @@ const columns = [
       const v = info.getValue()
       return (
         <span className="block text-right font-mono tabular-nums text-yable-text-secondary">
-          {v > 0 ? `$${cap.format(v)}` : '—'}
+          {v > 0 ? `$${cap.format(v)}` : 'N/A'}
         </span>
       )
     },
@@ -260,12 +260,11 @@ export default function TailwindDemoPage() {
         {/* ── Header ────────────────────────────────────────────── */}
         <header className="mb-10 flex flex-wrap gap-3 items-end justify-between border-b border-zinc-300 pb-6">
           <div>
-            <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">
-              Yable × Tailwind v4
-            </p>
-            <h1 className="text-5xl font-extrabold tracking-tight">Sample markets</h1>
+            <h1 className="text-5xl font-extrabold tracking-tight">
+              Style a price table with Tailwind
+            </h1>
             <p className="mt-1 text-sm text-zinc-700">
-              Pure Tailwind utility classes, no module CSS, no styled-components.
+              Switch themes to see how Tailwind uses Yable’s colors. The prices are sample data.
             </p>
           </div>
           <a
@@ -279,9 +278,9 @@ export default function TailwindDemoPage() {
         {/* ── Stats ─────────────────────────────────────────────── */}
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="Assets" value={String(data.length)} />
-          <Stat label="Movers (>1%)" value={String(movers)} accent />
+          <Stat label="Moved over 1%" value={String(movers)} accent />
           <Stat label="Categories" value="4" />
-          <Stat label="Sum (price)" value={`$${cap.format(total)}`} />
+          <Stat label="Sum of prices" value={`$${cap.format(total)}`} />
         </div>
 
         {/* ── Theme switcher + search ──────────────────────────── */}
@@ -303,7 +302,7 @@ export default function TailwindDemoPage() {
             ))}
           </div>
           <div className="min-w-[260px]">
-            <GlobalFilter table={table} placeholder="Search assets..." />
+            <GlobalFilter table={table} placeholder="Search by name or ticker" />
           </div>
         </div>
 
@@ -316,8 +315,8 @@ export default function TailwindDemoPage() {
 
         {/* ── Footnote ──────────────────────────────────────────── */}
         <p className="mt-6 text-center font-mono text-[11px] uppercase tracking-wider text-zinc-600">
-          Every yable-* utility resolves to a CSS variable. Switch the theme — Tailwind classes
-          follow.
+          The yable-* utilities read CSS variables from the active theme. The class names stay the
+          same.
         </p>
       </div>
     </div>

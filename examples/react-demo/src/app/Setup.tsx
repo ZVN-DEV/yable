@@ -12,10 +12,10 @@ function Copy({ value, install = false }: { value: string; install?: boolean }) 
   async function copy() {
     try {
       await navigator.clipboard.writeText(value)
-      setLabel('Copied!')
+      setLabel('Copied')
       if (install) track('install.copy')
     } catch {
-      setLabel('Select text to copy')
+      setLabel('Select and copy manually')
     }
     setTimeout(() => setLabel('Copy'), 2200)
   }
@@ -23,7 +23,7 @@ function Copy({ value, install = false }: { value: string; install?: boolean }) 
     <button
       onClick={copy}
       aria-live="polite"
-      aria-label={label + ' ' + (install ? 'install command' : 'example')}
+      aria-label={label === 'Copy' ? (install ? 'Copy install command' : 'Copy component') : label}
     >
       <svg
         width="16"
@@ -65,11 +65,12 @@ export function Setup() {
   const [manager, setManager] = useState(commands[0])
   const command = manager + ' @zvndev/yable-react @zvndev/yable-themes'
   return (
-    <section className={s.setup}>
+    <section id="install" className={s.setup}>
       <div>
-        <h2>Use Yable in React</h2>
+        <h2>Add Yable to your app</h2>
         <p>
-          Two columns from the table above. Click a heading to sort, or drag it to change the order.
+          Install Yable and its styles, then copy this component. Pass it an array of rows with{' '}
+          <code>country</code> and <code>solar</code> fields.
         </p>
         <div className={s.install}>
           <div>
@@ -83,7 +84,7 @@ export function Setup() {
           <code>{command}</code>
         </div>
         <Link href="/docs/quickstart" data-lf="cta.docs" className={s.cta}>
-          Read the quickstart <span>↗</span>
+          Follow the React quickstart
         </Link>
       </div>
       <div className={s.code}>

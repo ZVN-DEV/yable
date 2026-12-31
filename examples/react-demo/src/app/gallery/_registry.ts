@@ -9,39 +9,40 @@ export interface DemoMeta {
 export const examples: DemoMeta[] = [
   {
     slug: 'virtualized',
-    title: 'Power generation archive',
+    title: 'Search 34,891 electricity records',
     feature: 'Row virtualization',
     blurb:
-      'Find a country and scroll through its annual readings by energy source. Only the rows near the viewport are mounted.',
+      'Search for France and choose Wind to see 25 years of output. As you scroll, Yable renders only the visible rows and a small buffer.',
     ember: true,
   },
   {
     slug: 'pivot',
-    title: 'Output by year',
+    title: 'Compare five years of output',
     feature: 'Pivot tables',
     blurb:
-      'Compare annual generation across countries. Change the energy source to see which rankings hold.',
+      'Switch the source from Solar to Hydro and watch Brazil move up the list. Select a year to sort by that year’s output.',
     ember: true,
   },
   {
     slug: 'grouping',
-    title: 'Freight reconciliation',
-    feature: 'Grouping and subtotals',
+    title: 'Trace $270 in extra freight costs',
+    feature: 'Grouped subtotals',
     blurb:
-      'Compare invoices with quotes. Expand a carrier or a route to find the shipments behind a variance.',
+      'Select “Only adjustments” and find waybill 3322. Two hours of waiting time account for $170 of the difference.',
   },
   {
     slug: 'spreadsheet',
-    title: 'Print job estimate',
-    feature: 'Cell formulas',
-    blurb: 'Change the print run or a supplier rate to recalculate the cost of a catalogue.',
+    title: 'Price a print run',
+    feature: 'Spreadsheet formulas',
+    blurb:
+      'A larger run spreads the setup fee across more copies. Try 2,500 copies and check the cost per catalog.',
   },
   {
     slug: 'adaptive',
-    title: 'Renewal queue',
-    feature: 'Adaptive layout',
+    title: 'Review upcoming renewals',
+    feature: 'Mobile layouts',
     blurb:
-      'Review upcoming renewals at a desk or on a phone. The same rows become a list with expandable account notes.',
+      'Find the two accounts marked “Watch” or “At risk.” On a phone, open either account to check the renewal date.',
   },
 ]
 
@@ -50,57 +51,65 @@ export const DEMOS: DemoMeta[] = [
   ...examples,
   {
     slug: 'contacts',
-    title: 'Contact directory',
-    feature: 'Search',
-    blurb: 'Find a colleague by name, department or email.',
+    title: 'Find a teammate',
+    feature: 'Column search',
+    blurb:
+      'Search by role, department or name. Select an email address to open a message in your mail app.',
   },
   {
     slug: 'pricing',
-    title: 'Plan comparison',
+    title: 'Compare subscription plans',
     feature: 'Custom cells',
-    blurb: 'Compare the features included in three sample plans.',
+    blurb: 'Checkmarks show what each sample plan includes. Numbers show usage limits.',
   },
   {
     slug: 'leaderboard',
-    title: 'Player standings',
-    feature: 'Rank columns',
-    blurb: 'Compare ratings and win rates across the field.',
+    title: 'Compare players by win rate',
+    feature: 'In-cell charts',
+    blurb:
+      'The highest score and the best win rate can belong to different players. Sort the Win rate column to compare them.',
   },
   {
     slug: 'crm',
-    title: 'Sales pipeline',
-    feature: 'Async edits',
-    blurb: 'Update the owner or probability of a deal.',
+    title: 'Update a sales forecast',
+    feature: 'Saving edits',
+    blurb:
+      'Change a deal’s value or probability. The table shows the edit while the simulated server checks it.',
   },
   {
     slug: 'server-data',
-    title: 'Account approvals',
-    feature: 'Server state',
-    blurb: 'Review an approval while a simulated server confirms or rejects the change.',
+    title: 'Approve an account change',
+    feature: 'Server updates',
+    blurb:
+      'Approve Atlas to see a successful save. Try the Delta update to see Yable restore the previous value after a rejection.',
   },
   {
     slug: 'org',
-    title: 'Staffing plan',
-    feature: 'Tree data',
-    blurb: 'Expand teams to compare headcount and budget by manager.',
+    title: 'Trace a team’s budget',
+    feature: 'Expandable rows',
+    blurb:
+      'Expand a manager’s row to compare the budgets and headcounts of the teams that report to them.',
   },
   {
     slug: 'trading',
-    title: 'Market watch',
+    title: 'Track changing prices',
     feature: 'Pinned columns',
-    blurb: 'Keep symbols in view as the simulated quotes change.',
+    blurb:
+      'Scroll across a row to compare the latest price with the day’s change. The stock symbol stays in view.',
   },
   {
     slug: 'projects',
-    title: 'Project tracker',
+    title: 'Check a project’s budget',
     feature: 'Row details',
-    blurb: 'Open a project to see its tasks and owners.',
+    blurb:
+      'Open a project to see how much of its budget it has spent and who owns the remaining tasks.',
   },
   {
     slug: 'themes',
-    title: 'Table themes',
-    feature: 'CSS tokens',
-    blurb: 'Compare the same rows across the eight packaged themes.',
+    title: 'Preview eight table themes',
+    feature: 'CSS variables',
+    blurb:
+      'Switch themes on the same set of rows. Try a denser layout or add borders to compare how much fits on screen.',
   },
 ]
 export const getDemo = (slug: string) => DEMOS.find((item) => item.slug === slug)

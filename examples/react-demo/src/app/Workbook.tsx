@@ -97,7 +97,7 @@ function Regions({ source }: { source: TableInstance<Economy> }) {
         i === 0
           ? 'Continent'
           : column.id === 'history'
-            ? '2000–24'
+            ? '2000–2024'
             : String(column.id === 'share' ? 'Non-fossil' : column.id).replace(/^./, (c) =>
                 c.toUpperCase(),
               ),
@@ -178,7 +178,9 @@ function Workbook({ reset }: { reset: () => void }) {
           ),
         )
       ) {
-        setMessage('Enter whole gigawatt-hours between 0 and 99,999,999.')
+        setMessage(
+          'Use whole numbers from 0 to 99,999,999 GWh. The table kept your previous values.',
+        )
         return
       }
       setMessage('')
@@ -226,7 +228,7 @@ function Workbook({ reset }: { reset: () => void }) {
     if (!rowId || !columnId) return
     event.preventDefault()
     if (!table.getColumn(columnId)?.columnDef.editable) {
-      setMessage('Paste into a source column, from Fossil through Other.')
+      setMessage('Choose a cell under Solar, Wind or another energy source before pasting.')
       return
     }
     table.cancelEdit()
@@ -316,20 +318,25 @@ function Workbook({ reset }: { reset: () => void }) {
           : 0
     })
   }
-  const hint = pivot
-    ? `${count} ${count === 1 ? 'economy' : 'economies'} grouped into ${new Set(filtered.map((r) => r.original.continent)).size} continental totals.`
-    : action === 'paste' && changed
-      ? `Your edits changed this selection by ${difference > 0 ? '+' : ''}${fmt(difference)} GWh.`
-      : action === 'move' && columnOrder.length > 0
-        ? 'Drag another heading or move it with Alt and the arrow keys.'
-        : sort
-          ? `Sorted by ${sort.id === 'share' ? 'non-fossil share' : sort.id}, ${sort.desc ? 'descending' : 'ascending'}.`
-          : 'Drag a heading to move it. Select a source cell to edit or paste.'
+  const continents = new Set(filtered.map((r) => r.original.continent)).size
+  const hint = !count
+    ? ''
+    : pivot
+      ? `The pivot sums ${count} matching ${count === 1 ? 'row' : 'rows'} across ${continents} ${continents === 1 ? 'continent' : 'continents'}.`
+      : action === 'paste' && changed
+        ? difference === 0
+          ? 'Your edits leave the total unchanged.'
+          : `Your total is ${fmt(Math.abs(difference))} GWh ${difference > 0 ? 'above' : 'below'} the published figure.`
+        : action === 'move' && columnOrder.length > 0
+          ? 'Select a cell under Solar and paste a column from your spreadsheet.'
+          : sort
+            ? `Sorted by ${sort.id === 'share' ? 'non-fossil share' : sort.id}, ${sort.desc ? 'descending' : 'ascending'}. Select the heading to change the order.`
+            : `Try “Paste 2023 solar data” on this page, then pivot ${count === 1 ? 'the matching row' : `all ${count} rows`} by continent.`
   return (
     <section className={s.book} aria-label="Interactive electricity data">
       <div className={s.tools}>
         <h2>
-          Electricity generation <span>2024 · GWh</span>
+          {pivot ? 'Electricity by continent' : 'Electricity by country'} <span>2024 · GWh</span>
         </h2>
         <label className={s.search}>
           <Icon name="search" />
@@ -361,7 +368,7 @@ function Workbook({ reset }: { reset: () => void }) {
           >
             <Icon name="redo" />
           </button>
-          <button onClick={reset}>
+          <button onClick={reset} title="Restore the original data and column order">
             <Icon name="reset" />
             Reset
           </button>
@@ -370,27 +377,29 @@ function Workbook({ reset }: { reset: () => void }) {
       <div className={s.actions}>
         <button onClick={() => run('sort')} data-active={!pivot && sort?.id === 'solar'}>
           <Icon name="sort" />
-          Sort by solar
+          {sort?.id === 'solar' && sort.desc ? 'Sort lowest first' : 'Sort by solar'}
         </button>
         <button onClick={() => run('move')} data-active={!pivot && moved}>
           <Icon name="move" />
-          {moved ? 'Move solar back' : 'Move solar first'}
+          {moved ? 'Move Solar back' : 'Move Solar left'}
         </button>
         <button
           onClick={() => run('paste')}
           disabled={!count}
-          title="Paste last year’s solar figures over this page"
+          title="Replace the Solar values on this page with the 2023 figures"
           data-active={!pivot && changed > 0}
         >
           <Icon name="paste" />
-          Paste 2023 solar
+          Paste 2023 solar data
         </button>
         <button onClick={() => run('pivot')} aria-pressed={pivot} data-active={pivot}>
           <Icon name="pivot" />
-          {pivot ? 'Back to countries' : 'Pivot by continent'}
+          {pivot ? 'Show countries' : 'Pivot by continent'}
         </button>
         <span className={s.changes} aria-live="polite">
-          {changed ? changed + ' edited ' + (changed === 1 ? 'cell' : 'cells') : 'Original data'}
+          {changed
+            ? changed + (changed === 1 ? ' cell changed' : ' cells changed')
+            : 'Edits stay in this tab'}
         </span>
       </div>
       <div
@@ -408,7 +417,8 @@ function Workbook({ reset }: { reset: () => void }) {
       >
         {!count ? (
           <div className={s.empty}>
-            No matches. <button onClick={() => table.setGlobalFilter('')}>Clear search</button>
+            No rows match your search.{' '}
+            <button onClick={() => table.setGlobalFilter('')}>Clear search</button>
           </div>
         ) : pivot ? (
           <Regions source={table} />
@@ -439,7 +449,9 @@ function Workbook({ reset }: { reset: () => void }) {
           )}
         </div>
         <span aria-live="polite">{message || hint}</span>
-        <strong>Total: {fmt(total)} GWh</strong>
+        <strong>
+          {globalFilter ? 'Filtered total' : 'Total'}: {fmt(total)} GWh
+        </strong>
       </div>
       <div className={s.source}>
         <span>
@@ -450,17 +462,27 @@ function Workbook({ reset }: { reset: () => void }) {
           · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
         </span>
         <details>
-          <summary>How to read this table</summary>
+          <summary>Pasting, totals and data sources</summary>
           <p>
-            The table covers 194 countries and economies. Figures are in gigawatt-hours, converted
-            from TWh. Each trend scales to its own peak. Two dots mean no reported figure. Other is
-            the remainder after subtracting reported sources. Non-fossil is the share left after
-            fossil generation.
+            <strong>Try the sample data.</strong> Select <strong>Paste 2023 solar data</strong> to
+            replace the Solar values on this page. Other columns stay as you left them. Blue cells
+            show what changed.
           </p>
           <p>
-            Paste 2023 solar replaces this page’s solar values with each economy’s prior year. Or
-            select a source cell and paste tab-separated whole numbers. Edits stay in your tab.
-            Reset restores the published figures.
+            <strong>Paste from a spreadsheet.</strong> Copy a range from a spreadsheet. Select the
+            first cell under an energy source and paste. Only the rows on this page can change. Use
+            Undo to reverse one edit or Reset to start over.
+          </p>
+          <p>
+            <strong>Read the totals.</strong> The pivot includes every row that matches your search,
+            even on other pages. Each chart shows annual output since 2000 relative to that row’s
+            peak.
+          </p>
+          <p>
+            Ember reports generation for 194 countries and economies in 2024. We converted
+            terawatt-hours to gigawatt-hours (GWh). Two dots mean the source has no reported figure.
+            Other covers the rest of the total, including rounding. Non-fossil shows the percentage
+            generated without fossil fuels.
           </p>
         </details>
       </div>

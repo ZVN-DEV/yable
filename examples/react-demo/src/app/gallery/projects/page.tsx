@@ -186,8 +186,8 @@ export default function ProjectsDemo() {
         <Pagination table={table} />
       </div>
       <p style={{ marginTop: 14, fontSize: 13.5, color: '#8a7d6b' }}>
-        Click the ▸ to expand a row into its <code>renderDetailPanel</code> — task checklist and
-        budget burn, composed from <code>row.original</code>.
+        Select the arrow beside a project. Compare the share of the budget spent with the progress
+        shown in the row.
       </p>
     </DemoFrame>
   )

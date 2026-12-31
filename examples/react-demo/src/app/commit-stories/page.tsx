@@ -4,35 +4,34 @@ import s from './commit-stories.module.css'
 const stories = [
   {
     slug: 'flaky-network',
-    title: 'Flaky network',
-    detail:
-      'Each commit has a 50% chance of failure. Watch the retry and error states recover an edit.',
+    title: 'Retry a failed save',
+    detail: 'Each save has a 50% chance of failing. Try the same change again without retyping it.',
   },
   {
     slug: 'slow-network',
-    title: 'Slow network',
-    detail: 'A 2-second commit delay surfaces the per-cell pending and saving states.',
+    title: 'Edit while a save is pending',
+    detail: 'Change a second cell while the first waits two seconds for a response.',
   },
   {
     slug: 'conflict',
-    title: 'External conflict',
-    detail: 'A background write lands mid-edit so you can see conflict handling kick in.',
+    title: 'Resolve a conflicting price',
+    detail: 'Someone else changed the price while you were editing. Compare the two values.',
   },
   {
     slug: 'bulk-save',
-    title: 'Bulk save',
-    detail: 'With autoCommit off, stage many edits, then flush them to the server in one batch.',
+    title: 'Save several edits together',
+    detail: 'Update a few contacts and send all your changes in one request.',
   },
   {
     slug: 'per-column',
-    title: 'Per-column commit',
-    detail: 'Override the commit strategy on a single column without touching the rest.',
+    title: 'Save avatars separately',
+    detail: 'Use a different save handler for an avatar file than for a name.',
   },
 ]
 
 export const metadata = {
-  title: 'Async commit stories',
-  description: 'Manual QA scenarios for the Yable async cell-commit pipeline.',
+  title: 'Saving table edits',
+  description: 'Try slow saves, failed requests and conflicting updates in editable React tables.',
 }
 
 export default function CommitStoriesIndex() {
@@ -40,11 +39,10 @@ export default function CommitStoriesIndex() {
     <main className={s.page}>
       <div className={s.inner}>
         <header className={s.header}>
-          <span className={s.eyebrow}>Async commits</span>
-          <h1 className={s.title}>Commit stories</h1>
+          <h1 className={s.title}>Saving table edits</h1>
           <p className={s.subtitle}>
-            Edit sample data in five live tables. See how Yable handles delays, retries and
-            conflicts with a simulated server.
+            What happens after you press Enter depends on the server. These examples simulate five
+            ways to save a change. The sample data stays in your browser.
           </p>
         </header>
 
@@ -62,7 +60,7 @@ export default function CommitStoriesIndex() {
         </div>
 
         <nav className={s.backNav}>
-          <Link href="/">← Back to home</Link>
+          <Link href="/">← Try the electricity table</Link>
         </nav>
       </div>
     </main>
