@@ -34,7 +34,7 @@ const accounts: Account[] = [
     health: 'Expansion',
     arr: 128000,
     users: 88,
-    renewal: '2026-08-14',
+    renewal: '2027-08-14',
     activity: 'Exec review booked',
   },
   {
@@ -45,7 +45,7 @@ const accounts: Account[] = [
     health: 'Stable',
     arr: 214000,
     users: 142,
-    renewal: '2026-09-02',
+    renewal: '2027-09-02',
     activity: 'Security review',
   },
   {
@@ -56,7 +56,7 @@ const accounts: Account[] = [
     health: 'Watch',
     arr: 94000,
     users: 61,
-    renewal: '2026-07-28',
+    renewal: '2027-07-28',
     activity: 'Usage down 12%',
   },
   {
@@ -67,7 +67,7 @@ const accounts: Account[] = [
     health: 'Expansion',
     arr: 52000,
     users: 34,
-    renewal: '2026-10-19',
+    renewal: '2027-10-19',
     activity: 'New workspace added',
   },
   {
@@ -78,7 +78,7 @@ const accounts: Account[] = [
     health: 'At risk',
     arr: 76000,
     users: 49,
-    renewal: '2026-07-11',
+    renewal: '2027-07-11',
     activity: 'Champion changed',
   },
   {
@@ -89,7 +89,7 @@ const accounts: Account[] = [
     health: 'Stable',
     arr: 168000,
     users: 117,
-    renewal: '2026-11-05',
+    renewal: '2027-11-05',
     activity: 'Pilot expansion',
   },
 ]
@@ -97,14 +97,8 @@ const accounts: Account[] = [
 const col = createColumnHelper<Account>()
 type CardRendererMode = 'custom' | 'default'
 
-const healthClass: Record<Account['health'], string> = {
-  Expansion: s.healthExpansion,
-  Stable: s.healthStable,
-  Watch: s.healthWatch,
-  'At risk': s.healthRisk,
-}
-
 export default function AdaptiveDemo() {
+  const [risk, setRisk] = useState(false)
   const [rows, setRows] = useState<Account[]>(() => accounts)
   const [cardRendererMode, setCardRendererMode] = useState<CardRendererMode>('custom')
 
@@ -112,22 +106,19 @@ export default function AdaptiveDemo() {
     () => [
       col.display({
         id: 'details',
-        header: 'Details',
-        size: 72,
+        header: '',
+        size: 58,
+        enableSorting: false,
         cell: expandCell,
       }),
-      col.accessor('account', { header: 'Account', size: 210, enableSorting: true }),
-      col.accessor('owner', { header: 'Owner', size: 150, enableSorting: true }),
+      col.accessor('account', { header: 'Account', size: 180, enableSorting: true }),
+      col.accessor('owner', { header: 'Owner', size: 137, enableSorting: true }),
       col.accessor('segment', { header: 'Segment', size: 140, enableSorting: true }),
       col.accessor('health', {
         header: 'Health',
         size: 130,
         enableSorting: true,
-        cell: (ctx) => (
-          <span className={`${s.health} ${healthClass[ctx.getValue() as Account['health']]}`}>
-            {ctx.getValue() as string}
-          </span>
-        ),
+        cell: (ctx) => <span className={`${s.health} `}>{ctx.getValue() as string}</span>,
       }),
       col.accessor('arr', {
         header: 'ARR',
@@ -135,13 +126,13 @@ export default function AdaptiveDemo() {
         enableSorting: true,
         cell: (ctx) => `$${(ctx.getValue() as number).toLocaleString()}`,
       }),
-      col.accessor('users', { header: 'Users', size: 90, enableSorting: true }),
+      col.accessor('users', { header: 'Users', size: 100, enableSorting: true }),
       col.accessor('renewal', {
         header: 'Renewal',
         size: 130,
         enableSorting: true,
         cell: (ctx) =>
-          new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(
+          new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
             new Date(ctx.getValue() as string),
           ),
       }),
@@ -157,7 +148,7 @@ export default function AdaptiveDemo() {
   )
 
   const table = useTable<Account>({
-    data: rows,
+    data: risk ? rows.filter((row) => row.health === 'At risk' || row.health === 'Watch') : rows,
     columns,
     getRowId: (row) => row.id,
     enableRowClickSelection: true,
@@ -181,8 +172,15 @@ export default function AdaptiveDemo() {
     <DemoFrame slug="adaptive">
       <div className={s.toolbar}>
         <div className={s.modeCopy}>
-          <strong>One table instance</strong>
-          <span>Resize the viewport: desktop grid, tablet card board, phone card feed.</span>
+          <strong>Renewals in 2027</strong>
+          <button
+            type="button"
+            className={s.button}
+            aria-pressed={risk}
+            onClick={() => setRisk(!risk)}
+          >
+            {risk ? 'Show all accounts' : 'At risk or on watch'}
+          </button>
         </div>
         <div className={s.actions}>
           <input
@@ -226,8 +224,7 @@ export default function AdaptiveDemo() {
 
       <Table
         table={table}
-        className={`${s.adaptiveTable} yable-theme-ocean`}
-        striped
+        className={s.adaptiveTable}
         bordered
         stickyHeader
         clickableRows
@@ -242,9 +239,8 @@ export default function AdaptiveDemo() {
       />
 
       <p className={s.note}>
-        The table API stays the same. Product teams can keep one column model, one sort/filter
-        state, one selection model, and one event stream while swapping the rendered structure at a
-        container breakpoint.
+        Open an account for its next action. On a phone, choose Default cards to edit the activity
+        note.
       </p>
     </DemoFrame>
   )
@@ -289,7 +285,7 @@ function renderAccountCard({ row }: AdaptiveTableCardContext<Account>) {
           >
             ▸
           </button>
-          <span className={`${s.health} ${healthClass[account.health]}`}>{account.health}</span>
+          <span className={`${s.health} `}>{account.health}</span>
         </div>
         <span className={s.segment}>{account.segment}</span>
       </div>
@@ -306,9 +302,11 @@ function renderAccountCard({ row }: AdaptiveTableCardContext<Account>) {
         </span>
         <span>
           <small>Renewal</small>
-          {new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(
-            new Date(account.renewal),
-          )}
+          {new Intl.DateTimeFormat('en', {
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+          }).format(new Date(account.renewal))}
         </span>
       </div>
       <div className={s.activity}>{account.activity}</div>
@@ -321,11 +319,14 @@ function renderDetailPanel(row: Row<Account>) {
 
   return (
     <div className={s.detailPanel} data-testid={`adaptive-detail-${row.id}`}>
-      <span>{account.owner}</span>
+      <span>Next action for {account.owner}</span>
       <strong>{account.activity}</strong>
       <span>
+        {account.users} users · ${(account.arr / account.users).toFixed(0)} per user per year
+      </span>
+      <span>
         Renewal{' '}
-        {new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(
+        {new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
           new Date(account.renewal),
         )}
       </span>

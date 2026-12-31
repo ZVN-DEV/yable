@@ -1,19 +1,12 @@
 # Yable demo assets
 
-Bricolage Grotesque, DM Sans and IBM Plex Mono are served locally by Next Font.
-All three are licensed under the SIL Open Font License 1.1:
-[Bricolage Grotesque](https://github.com/google/fonts/blob/main/ofl/bricolagegrotesque/OFL.txt),
-[DM Sans](https://github.com/google/fonts/blob/main/ofl/dmsans/OFL.txt),
-[IBM Plex Mono](https://github.com/google/fonts/blob/main/ofl/ibmplexmono/OFL.txt).
+Archivo (including its width axis) and IBM Plex Mono are served locally by Next Font under the SIL Open Font License 1.1. See the licenses for [Archivo](https://github.com/google/fonts/blob/main/ofl/archivo/OFL.txt) and [IBM Plex Mono](https://github.com/google/fonts/blob/main/ofl/ibmplexmono/OFL.txt). The Y mark and control icons were drawn for this site.
 
-The grid mark, icons and abstract album sleeves were drawn for this site.
-The record shop inventory is fictional. The original illustration in
-`public/record-runner.webp` was made for Yable with the built-in OpenAI
-image generator. The site's original art ships under the repository MIT license.
+## Electricity data
 
-## Illustration prompt
+Ember, [Yearly Electricity Data](https://ember-energy.org/data/yearly-electricity-data/), [global CSV](https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv), December 2026 release. Used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Ember's licensing statement](https://ember-energy.org/data/electricity-data-explorer/). No affiliation or endorsement.
 
-Use case: illustration-story. Create ONE bespoke graphic mascot illustration for the hero of Yable, the open-source data table for React, which visitors play with through a sample record shop. A genuinely transparent background cutout for use on a lavender web page.
-Art direction: A very charming 1960s rubber-hose cartoon screenprinted like a bold indie record store's vintage tee graphic. Beautiful graphic line quality, solid bold black expressive ink contour of varying width, almost flat clean vector color with a little roughness. No shading except decisive black shapes and small areas of black halftone. Not 3D. Mature and effortlessly cool.
-Subject: A joyful anthropomorphic wide slightly skewed rectangular SPREADSHEET / data table in motion, its off-white body a lightly flexible sheet with visible thin straight black rules forming 4 by 4 cells, bright lemon yellow header row. Large happy classic black pie-cut oval eyes and simple cheeky smiling mouth printed directly on the grid. Black noodle arms, oversized ivory cartoon gloves. In one gloved hand it proudly holds up a big black vinyl LP with a vivid pink label, other gloved hand pointing playfully down and to the LEFT at the grid demo that will sit below the art. Short black rubbery legs with chunky white and cobalt blue lace-up sneakers in a jaunty energetic striding pose moving toward the left. Add a few loose black action lines, two handdrawn music notes and a pair of four-point ink sparkles around the character. Small flat black oval of shadow under its feet. Clean and simple. ONLY solid black, off-white, lemon yellow, pink record label, blue sneakers. No purple.
-Landscape 3:2 composition; keep it compact and wide, strong readable silhouette with gestures extending to the sides. Full body in frame, fill canvas with minimal clear margins. No backdrop, no lettering, no text, no props except the one vinyl, no border or white sticker outline.
+- Retain rows marked “Country or economy” for 2000 through 2024. Use ISO 3 and continent as supplied, not regional aggregates. Convert generation from TWh to GWh by multiplying by 1,000 and rounding to the nearest GWh. Keep missing observations null.
+- `src/app/gallery/history.ts` contains the resulting 5,192 country-years. The archive splits out 34,891 reported source observations, including reported zeros. The time pivot uses the annual total field directly.
+- `src/app/electricity.ts` keeps the 194 economies reporting in 2024, their prior annual totals and 2023 solar generation. “Other” is the published total less fossil, nuclear, hydro, wind and solar generation where reported. It includes bioenergy, other renewables and any rounding remainder. The non-fossil share uses total less fossil generation. Trends show each economy on its own scale.
+- Changes in the demo are local scenarios, not corrections to Ember data. Other examples are labeled as sample data.

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Bricolage_Grotesque, DM_Sans, IBM_Plex_Mono } from 'next/font/google'
+import { Archivo, IBM_Plex_Mono } from 'next/font/google'
 import { LITTLE_FRIEND_ENABLED, LITTLE_FRIEND_SITE_KEY } from '@/lib/little-friend'
 import LittleFriendEvents from './little-friend'
 import { SiteChrome } from './SiteChrome'
@@ -8,13 +8,8 @@ import '@zvndev/yable-themes'
 import '@zvndev/yable-themes/default.css'
 import '@zvndev/yable-themes/midnight.css'
 
-const display = Bricolage_Grotesque({
-  subsets: ['latin'],
-  variable: '--font-display',
-  display: 'swap',
-})
-
-const body = DM_Sans({
+const body = Archivo({
+  axes: ['wdth'],
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-body',
@@ -47,7 +42,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${mono.variable} ${display.variable}`}>
+    <html lang="en" className={`${body.variable} ${mono.variable}`}>
       {LITTLE_FRIEND_ENABLED && (
         <head>
           <script

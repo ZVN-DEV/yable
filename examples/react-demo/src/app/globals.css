@@ -19,12 +19,14 @@
 }
 
 :root {
-  --ink: #141317;
-  --lavender: #c6bcff;
-  --sun: #ffdf48;
-  --grape: #5334ce;
-  --paper: #faf9f6;
-  --shell: min(1200px, 88vw);
+  --ink: #101315;
+  --muted: #5f656b;
+  --paper: #fff;
+  --rule: #dce0e3;
+  --tint: #f5f6f7;
+  --change: #0057dc;
+  --font-display: var(--font-body);
+  --shell: min(1320px, 91vw);
 }
 body {
   min-height: 100vh;
@@ -32,10 +34,12 @@ body {
   color: var(--ink);
   background: var(--paper);
   font-family: var(--font-body), sans-serif;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 ::selection {
-  background: var(--sun);
+  background: #dceaff;
   color: var(--ink);
 }
 a:focus-visible,
@@ -43,7 +47,7 @@ button:focus-visible,
 summary:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 3px solid #4737dc;
+  outline: 3px solid var(--change);
   outline-offset: 3px;
 }
 button:not(:disabled),

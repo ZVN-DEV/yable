@@ -15,7 +15,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--grape);
+  color: var(--ink);
   margin-bottom: 10px;
 }
 
@@ -37,9 +37,9 @@
 
 .tableWrap {
   border: 1px solid #2a2a3a;
-  border-radius: 14px;
+  border-radius: 3px;
   /* No overflow:hidden — the Table renders its sidebar alongside the grid and
      clipping the wrap would hide it. */
   background: #fff;
-  box-shadow: 0 4px var(--ink);
+  box-shadow: none;
 }

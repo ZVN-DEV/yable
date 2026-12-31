@@ -1,7 +1,7 @@
 .shell {
   display: grid;
   gap: 14px;
-  color: #173322;
+  color: var(--ink);
 }
 
 .toolbar {
@@ -14,18 +14,18 @@
 .search {
   display: grid;
   gap: 6px;
-  color: #42604c;
-  font-size: 12px;
+  color: var(--ink);
+  font-size: 14px;
   font-weight: 700;
 }
 
 .search input {
   min-height: 38px;
   min-width: 0;
-  border: 1px solid #bfd4c6;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #173322;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   font: inherit;
   font-size: 14px;
   padding: 8px 11px;
@@ -46,10 +46,10 @@
 .actions button,
 .updateRail button {
   min-height: 38px;
-  border: 1px solid #9dbca9;
-  border-radius: 8px;
-  background: #f7fbf8;
-  color: #234a31;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
   font-size: 13px;
   font-weight: 800;
@@ -62,8 +62,8 @@
 
 .actions button:hover,
 .updateRail button:hover {
-  border-color: #5f9d74;
-  background: #eaf6ee;
+  border-color: var(--rule);
+  background: #fff;
 }
 
 .actions button:disabled {
@@ -75,20 +75,20 @@
   display: inline-flex;
   align-items: center;
   min-height: 30px;
-  border: 1px solid #c9ddcf;
-  border-radius: 999px;
-  background: #f7fbf8;
-  color: #42604c;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 800;
   padding: 5px 10px;
 }
 
 .error {
-  border: 1px solid #e6a6a6;
-  border-radius: 8px;
-  background: #fff3f3;
-  color: #8a1f1f;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 800;
   padding: 10px 12px;
@@ -101,9 +101,9 @@
 .log {
   display: grid;
   gap: 6px;
-  border: 1px solid #c9ddcf;
-  border-radius: 8px;
-  background: #f6faf7;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
   padding: 12px;
 }
 
@@ -111,18 +111,18 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: #244b31;
+  color: var(--ink);
   font-size: 13px;
 }
 
 .logHeader span,
 .logItem {
-  color: #557061;
+  color: var(--ink);
   font-size: 12px;
 }
 
 .logItem {
-  border-top: 1px solid #dbe8de;
+  border-top: 1px solid var(--rule);
   padding-top: 6px;
 }
 

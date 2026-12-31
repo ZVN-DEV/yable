@@ -1,77 +1,94 @@
 'use client'
 
-import { useMemo } from 'react'
-import { useTable, Table, GlobalFilter, createColumnHelper } from '@zvndev/yable-react'
-import { makeEmployees, type Employee } from '../_data'
+import { useNarrow } from '../useNarrow'
+import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
+import { history } from '../history'
 import { DemoFrame } from '../_chrome'
 import s from '../gallery.module.css'
 
-const col = createColumnHelper<Employee>()
-const TOTAL = 50_000
-
-export default function VirtualizedDemo() {
-  const data = useMemo(() => makeEmployees(TOTAL), [])
-  const columns = useMemo(
-    () => [
-      col.accessor('id', { header: '#', size: 80, cellType: 'numeric' }),
-      col.accessor('name', { header: 'Name', size: 170 }),
-      col.accessor('email', { header: 'Email', size: 240 }),
-      col.accessor('department', {
-        header: 'Department',
-        size: 140,
-        cellType: 'badge',
-        cellTypeProps: { variant: 'info', appearance: 'soft' },
-      }),
-      col.accessor('level', { header: 'Level', size: 110 }),
-      col.accessor('location', { header: 'Location', size: 150 }),
-      col.accessor('salary', {
-        header: 'Salary',
-        size: 130,
-        cellType: 'currency',
-        cellTypeProps: { decimals: 0 },
-      }),
-      col.accessor('performance', {
-        header: 'Performance',
-        size: 150,
-        cellType: 'progress',
-        cellTypeProps: { max: 100, showLabel: true },
-      }),
-      col.accessor('active', {
-        header: 'Status',
-        size: 110,
-        cellType: 'boolean',
-        cellTypeProps: { mode: 'dot', trueLabel: 'Active', falseLabel: 'Inactive' },
-      }),
-    ],
-    [],
-  )
-
-  const table = useTable<Employee>({
-    data,
+const fuels = ['Fossil', 'Nuclear', 'Hydro', 'Wind', 'Solar', 'Bioenergy', 'Other renewables']
+const readings = history.flatMap(([iso, country, continent, year, ...values]) =>
+  fuels.flatMap((fuel, i) => {
+    const value = values[i]
+    return value === null
+      ? []
+      : [
+          {
+            iso,
+            country,
+            continent,
+            year,
+            fuel,
+            value,
+            share: values[7] ? (100 * value) / values[7] : null,
+          },
+        ]
+  }),
+)
+const col = createColumnHelper<(typeof readings)[number]>()
+const columns = [
+  col.accessor('country', { header: 'Country', size: 210 }),
+  col.accessor('year', { header: 'Year', size: 90 }),
+  col.accessor('fuel', { header: 'Source', size: 175 }),
+  col.accessor('value', {
+    header: 'GWh',
+    size: 140,
+    align: 'right',
+    cell: (c) => c.getValue().toLocaleString('en-US'),
+  }),
+  col.accessor('share', {
+    header: 'Share of total',
+    size: 145,
+    align: 'right',
+    cell: ({ row }) => (row.original.share === null ? 'n/a' : row.original.share.toFixed(2) + '%'),
+  }),
+  col.accessor('continent', { header: 'Continent', size: 156 }),
+]
+export default function Archive() {
+  const narrow = useNarrow()
+  const table = useTable({
+    state: narrow
+      ? {
+          columnSizing: { country: 119, year: 64, value: 93, fuel: 102 },
+          columnOrder: ['country', 'year', 'value', 'fuel', 'share', 'continent'],
+        }
+      : {},
+    data: readings,
     columns,
-    getRowId: (e) => String(e.id),
     enableVirtualization: true,
     rowHeight: 40,
-    overscan: 12,
+    overscan: 8,
   })
-
-  const shown = table.getRowModel().rows.length
-
+  const state = table.getState()
   return (
     <DemoFrame slug="virtualized">
       <div className={s.controls}>
-        <div style={{ maxWidth: 300, flex: 1 }}>
-          <GlobalFilter table={table} placeholder="Filter 50,000 rows…" />
-        </div>
-        <span className={s.statPill}>
-          <b>{shown.toLocaleString()}</b> / {TOTAL.toLocaleString()} rows
+        <input
+          type="search"
+          placeholder="Search country or year"
+          aria-label="Search readings"
+          value={state.globalFilter}
+          onChange={(e) => table.setGlobalFilter(e.target.value)}
+        />
+        <label>
+          Source
+          <select
+            value={String(table.getColumn('fuel')?.getFilterValue() ?? '')}
+            onChange={(e) => table.getColumn('fuel')?.setFilterValue(e.target.value || undefined)}
+          >
+            <option value="">All sources</option>
+            {fuels.map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+        </label>
+        <span className={s.statPill} aria-live="polite">
+          <b>{table.getRowModel().rows.length.toLocaleString('en-US')}</b> of{' '}
+          {readings.length.toLocaleString('en-US')} readings
         </span>
       </div>
-      <Table table={table} className="yable-theme-mono" />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        <code>enableVirtualization</code> renders only the ~20 rows in view (plus overscan). Sorting
-        and the global filter run across all {TOTAL.toLocaleString()} rows — scroll and type freely.
-      </p>
+      <Table table={table} ariaLabel="Generation archive" stickyHeader />
+      <p>2000 to 2024. Missing readings are omitted. Zero is a reported value.</p>
     </DemoFrame>
   )
 }

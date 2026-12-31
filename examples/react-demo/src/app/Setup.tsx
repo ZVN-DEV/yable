@@ -42,40 +42,58 @@ function Copy({ value, install = false }: { value: string; install?: boolean }) 
   )
 }
 
-export function Setup({ code, highlighted }: { code: string; highlighted: string }) {
+const code = `'use client'
+
+import { Table, useTable } from '@zvndev/yable-react'
+import '@zvndev/yable-themes'
+
+const columns = [
+  { accessorKey: 'country', header: 'Country' },
+  { accessorKey: 'solar', header: 'Solar (GWh)' },
+]
+
+export function Generation({ data }: {
+  data: { country: string; solar: number }[]
+}) {
+  const table = useTable({
+    data, columns, enableColumnReorder: true,
+  })
+  return <Table table={table} />
+}`
+
+export function Setup() {
   const [manager, setManager] = useState(commands[0])
   const command = manager + ' @zvndev/yable-react @zvndev/yable-themes'
   return (
     <section className={s.setup}>
-      <div className={s.wrap}>
-        <div>
-          <h2>Make it yours.</h2>
-          <p>
-            Start with two columns and a couple of records. Pass your data to <code>useTable</code>{' '}
-            and render the result with <code>&lt;Table&gt;</code>.
-          </p>
-          <div className={s.install}>
-            <div>
-              {commands.map((cmd) => (
-                <button key={cmd} onClick={() => setManager(cmd)} aria-pressed={cmd === manager}>
-                  {cmd.split(' ')[0]}
-                </button>
-              ))}
-              <Copy install value={command} key={manager} />
-            </div>
-            <code>{command}</code>
-          </div>
-          <Link href="/docs/quickstart" data-lf="cta.docs" className={s.cta}>
-            Read the quickstart <span>↗</span>
-          </Link>
-        </div>
-        <div className={s.code}>
+      <div>
+        <h2>Use Yable in React</h2>
+        <p>
+          Two columns from the table above. Click a heading to sort, or drag it to change the order.
+        </p>
+        <div className={s.install}>
           <div>
-            Records.tsx
-            <Copy value={code} />
+            {commands.map((cmd) => (
+              <button key={cmd} onClick={() => setManager(cmd)} aria-pressed={cmd === manager}>
+                {cmd.split(' ')[0]}
+              </button>
+            ))}
+            <Copy install value={command} key={manager} />
           </div>
-          <div dangerouslySetInnerHTML={{ __html: highlighted }} />
+          <code>{command}</code>
         </div>
+        <Link href="/docs/quickstart" data-lf="cta.docs" className={s.cta}>
+          Read the quickstart <span>↗</span>
+        </Link>
+      </div>
+      <div className={s.code}>
+        <div>
+          Generation.tsx
+          <Copy value={code} />
+        </div>
+        <pre>
+          <code>{code}</code>
+        </pre>
       </div>
     </section>
   )

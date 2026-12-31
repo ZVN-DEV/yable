@@ -398,7 +398,7 @@ function buildColumns(
     columnHelper.accessor('age', {
       header: 'Age',
       cellType: 'numeric',
-      size: 70,
+      size: 92,
     }),
     columnHelper.accessor('department', {
       header: 'Department',

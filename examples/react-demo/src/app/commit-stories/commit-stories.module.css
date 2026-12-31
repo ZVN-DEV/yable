@@ -1,11 +1,11 @@
 .page {
   --bg-0: var(--paper);
   --bg-1: white;
-  --bg-2: #eeebff;
+  --bg-2: var(--tint);
   --fg-0: var(--ink);
   --fg-1: #514e5d;
   --fg-2: #544e64;
-  --accent: var(--grape);
+  --accent: var(--ink);
   --accent-bright: var(--ink);
   --line: var(--ink);
   min-height: 100vh;
@@ -80,7 +80,7 @@
 }
 
 .card:focus-visible {
-  outline: 2px solid var(--grape);
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 
@@ -164,6 +164,6 @@
 }
 .story > button {
   border: 1px solid;
-  border-radius: 8px;
-  background: var(--sun);
+  border-radius: 3px;
+  background: var(--tint);
 }

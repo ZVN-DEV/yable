@@ -1,15 +1,9 @@
 .toolbar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
-}
-
-.modeCopy {
-  display: grid;
-  gap: 4px;
-  color: #244154;
 }
 
 .modeCopy strong {
@@ -18,7 +12,7 @@
 }
 
 .modeCopy span {
-  color: #5d7380;
+  color: var(--ink);
   font-size: 13.5px;
   line-height: 1.45;
 }
@@ -34,17 +28,17 @@
 .searchInput,
 .selectionCount {
   min-height: 34px;
-  border-radius: 8px;
-  border: 1px solid #c8d8df;
-  background: #ffffff;
-  color: #244154;
+  border-radius: 3px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 650;
   padding: 7px 11px;
 }
 
 .searchInput {
-  width: min(220px, 100%);
+  width: min(175px, 100%);
   font-weight: 500;
 }
 
@@ -57,25 +51,25 @@
 }
 
 .button:hover {
-  border-color: #57c6d8;
-  color: #0f6f82;
-  background: #f4fbfd;
+  border-color: var(--rule);
+  color: var(--ink);
+  background: #fff;
 }
 
 .segmented {
   display: inline-flex;
   min-height: 34px;
   overflow: hidden;
-  border: 1px solid #c8d8df;
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
 }
 
 .segmented button {
   border: 0;
-  border-left: 1px solid #d9e7ec;
+  border-left: 1px solid var(--rule);
   background: transparent;
-  color: #526a76;
+  color: var(--ink);
   cursor: pointer;
   font-size: 13px;
   font-weight: 700;
@@ -87,15 +81,15 @@
 }
 
 .segmented button[data-active='true'] {
-  background: #e8f6fb;
-  color: #0f6f82;
+  background: var(--tint);
+  color: var(--ink);
 }
 
 .selectionCount {
   display: inline-flex;
   align-items: center;
-  color: #5d7380;
-  background: #eef7fa;
+  color: var(--ink);
+  background: #fff;
 }
 
 .adaptiveTable {
@@ -116,22 +110,20 @@
 }
 
 .adaptiveTable:global(.yable--adaptive-cards-active) :global(.yable-adaptive-card) {
-  border-color: #cfe2e9;
-  background: #ffffff;
-  box-shadow: 0 10px 24px rgb(31 64 82 / 10%);
+  border-color: var(--rule);
+  background: #fff;
+  box-shadow: none;
 }
 
 .adaptiveTable:global(.yable--adaptive-cards-active) :global(.yable-adaptive-card:hover) {
-  background: #f8fcfd;
+  background: #fff;
 }
 
 .adaptiveTable:global(.yable--adaptive-cards-active)
   :global(.yable-adaptive-card[data-selected='true']) {
-  border-color: #1f8da3;
-  background: #f7fcfd;
-  box-shadow:
-    inset 3px 0 0 #1f8da3,
-    0 12px 26px rgb(31 141 163 / 16%);
+  border-color: var(--rule);
+  background: #fff;
+  box-shadow: none;
 }
 
 .accountCard {
@@ -167,12 +159,12 @@
   width: 24px;
   height: 24px;
   flex: 0 0 auto;
-  border: 1px solid #c8d8df;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1f8da3;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1;
   transition:
     background 0.16s ease,
@@ -181,8 +173,8 @@
 }
 
 .expandButton:hover {
-  border-color: #57c6d8;
-  background: #f4fbfd;
+  border-color: var(--rule);
+  background: #fff;
 }
 
 .expandButton[aria-expanded='true'] {
@@ -190,48 +182,12 @@
 }
 
 .health {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: max-content;
-  max-width: 100%;
-  min-height: 24px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  padding: 3px 9px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 630;
 }
-
-.healthExpansion {
-  border-color: #9bdac7;
-  background: #e4f8f1;
-  color: #097653;
-}
-
-.healthStable {
-  border-color: #a9d7ea;
-  background: #e8f6fb;
-  color: #176a82;
-}
-
-.healthWatch {
-  border-color: #ecd08c;
-  background: #fff7db;
-  color: #8a5a05;
-}
-
-.healthRisk {
-  border-color: #f3b4ad;
-  background: #fff0ee;
-  color: #a2382a;
-}
-
 .segment {
   min-width: 0;
-  color: #6a7f8a;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 650;
   overflow: hidden;
@@ -241,7 +197,7 @@
 
 .cardTitle {
   min-width: 0;
-  color: #17384a;
+  color: var(--ink);
   font-size: 19px;
   font-weight: 760;
   line-height: 1.15;
@@ -250,7 +206,7 @@
 
 .cardMeta {
   justify-content: flex-start;
-  color: #5d7380;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -260,8 +216,8 @@
   width: 4px;
   height: 4px;
   margin: 0 8px 2px 0;
-  border-radius: 999px;
-  background: #9bb2bd;
+  border-radius: 3px;
+  background: #fff;
 }
 
 .cardMetrics {
@@ -274,26 +230,25 @@
   display: grid;
   gap: 2px;
   min-width: 0;
-  border: 1px solid #d8e6eb;
-  border-radius: 8px;
-  background: #f7fbfc;
-  color: #19394a;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
   padding: 9px 10px;
   font-size: 14px;
   font-weight: 720;
 }
 
 .cardMetrics small {
-  color: #708792;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 650;
-  text-transform: uppercase;
 }
 
 .activity {
   min-width: 0;
-  border-top: 1px solid #dce9ee;
-  color: #526a76;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
   font-size: 13px;
   padding-top: 12px;
   overflow-wrap: anywhere;
@@ -303,19 +258,19 @@
   display: grid;
   gap: 5px;
   padding: 13px 15px;
-  color: #526a76;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.45;
 }
 
 .detailPanel strong {
-  color: #17384a;
+  color: var(--ink);
   font-size: 14px;
 }
 
 .note {
   margin: 16px 0 0;
-  color: #5d7380;
+  color: var(--ink);
   font-size: 13.5px;
   line-height: 1.6;
 }
@@ -349,5 +304,62 @@
 
   .cardMetrics {
     grid-template-columns: 1fr;
+  }
+}
+
+.modeCopy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.segmented button[data-active='true'],
+.button[aria-pressed='true'] {
+  background: var(--tint);
+  font-weight: 650;
+}
+.adaptiveTable :global(.yable-adaptive-card[data-selected='true']) {
+  outline: 2px solid var(--change);
+  outline-offset: -2px;
+}
+@media (min-width: 961px) {
+  .segmented {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .cardMetrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .searchInput,
+  .segmented,
+  .selectionCount {
+    grid-column: 1/-1;
+  }
+  .modeCopy .button {
+    width: auto;
+  }
+}
+
+.selectionCount {
+  border: 0;
+}
+.actions {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .toolbar,
+  .actions,
+  .modeCopy {
+    width: 100%;
+    min-width: 0;
+  }
+  .searchInput {
+    width: 100%;
+    font-size: 16px;
   }
 }

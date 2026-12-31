@@ -1,148 +1,106 @@
-// Single source of truth for the gallery: used by the index grid and each demo frame.
-
-export type DemoKind = 'simple' | 'complex'
-
 export interface DemoMeta {
   slug: string
   title: string
+  feature: string
   blurb: string
-  tags: string[]
-  theme: string // yable theme name (class = yable-theme-<theme>)
-  accent: string
-  kind: DemoKind
+  ember?: boolean
 }
 
-export const DEMOS: DemoMeta[] = [
-  // ── simple ────────────────────────────────────────────────────────────────
+export const examples: DemoMeta[] = [
   {
-    slug: 'contacts',
-    title: 'Contact directory',
-    blurb: 'The 30-second table: sortable columns, instant search, badge + link cells.',
-    tags: ['Sorting', 'Global filter', 'Cell types'],
-    theme: 'stripe',
-    accent: '#635bff',
-    kind: 'simple',
-  },
-  {
-    slug: 'pricing',
-    title: 'Pricing comparison',
-    blurb: 'A table that does not look like a table: grouped feature rows, check/cross cells.',
-    tags: ['Custom cells', 'Grouped rows', 'Static'],
-    theme: 'mono',
-    accent: '#b8b0a4',
-    kind: 'simple',
-  },
-  {
-    slug: 'leaderboard',
-    title: 'Live leaderboard',
-    blurb: 'Read-only and proud: rank medals, rating stars, win-rate bars, tier badges.',
-    tags: ['Rank column', 'Rating', 'Progress'],
-    theme: 'rose',
-    accent: '#f08d92',
-    kind: 'simple',
-  },
-  {
-    slug: 'adaptive',
-    title: 'Adaptive account desk',
-    blurb: 'One table instance becomes a desktop grid, tablet card board, and mobile card feed.',
-    tags: ['Adaptive layout', 'Responsive', 'Selection'],
-    theme: 'ocean',
-    accent: '#57c6d8',
-    kind: 'simple',
-  },
-  // ── complex ─────────────────────────────────────────────────────────────────
-  {
-    slug: 'spreadsheet',
-    title: 'Budget spreadsheet',
-    blurb: 'Edit a quarter to recalculate the annual total, drag the fill handle or paste a block.',
-    tags: ['Formulas', 'Fill handle', 'Clipboard', 'Keyboard'],
-    theme: 'compact',
-    accent: '#76d8b7',
-    kind: 'complex',
-  },
-  {
-    slug: 'crm',
-    title: 'Sales CRM',
-    blurb: 'Inline editing with optimistic async commits: pending, saved, and error states.',
-    tags: ['Inline edit', 'Async commits', 'Selects'],
-    theme: 'default',
-    accent: '#d8b46d',
-    kind: 'complex',
-  },
-  {
-    slug: 'server-data',
-    title: 'Server data console',
-    blurb: 'Cursor loading, server filtering/sorting, stale response guards, and optimistic rows.',
-    tags: ['Server state', 'Race-safe fetch', 'Optimistic UI'],
-    theme: 'forest',
-    accent: '#8fc7a0',
-    kind: 'complex',
-  },
-  {
-    slug: 'grouping',
-    title: 'Sales by region',
-    blurb: 'Group by region → category, collapsible headers, rolled-up totals.',
-    tags: ['Row grouping', 'Aggregation', 'Expand'],
-    theme: 'ocean',
-    accent: '#57c6d8',
-    kind: 'complex',
-  },
-  {
-    slug: 'org',
-    title: 'Org chart',
-    blurb: 'Hierarchical tree data with expand/collapse and headcount/budget roll-ups.',
-    tags: ['Tree data', 'Nested rows', 'Roll-ups'],
-    theme: 'forest',
-    accent: '#8fc7a0',
-    kind: 'complex',
+    slug: 'virtualized',
+    title: 'Power generation archive',
+    feature: 'Row virtualization',
+    blurb:
+      'Find a country and scroll through its annual readings by energy source. Only the rows near the viewport are mounted.',
+    ember: true,
   },
   {
     slug: 'pivot',
-    title: 'Pivot analysis',
+    title: 'Output by year',
+    feature: 'Pivot tables',
     blurb:
-      'getPivotRowModel() cross-tabs revenue by region × quarter with subtotals + grand total.',
-    tags: ['Pivot model', 'Cross-tab', 'Subtotals'],
-    theme: 'midnight',
-    accent: '#6ec7ff',
-    kind: 'complex',
+      'Compare annual generation across countries. Change the energy source to see which rankings hold.',
+    ember: true,
   },
   {
-    slug: 'virtualized',
-    title: '50,000 rows',
+    slug: 'grouping',
+    title: 'Freight reconciliation',
+    feature: 'Grouping and subtotals',
     blurb:
-      'Row virtualization: sort, filter and scroll fifty thousand rows without breaking a sweat.',
-    tags: ['Virtualization', 'Scale', 'Filtering'],
-    theme: 'mono',
-    accent: '#b8b0a4',
-    kind: 'complex',
+      'Compare invoices with quotes. Expand a carrier or a route to find the shipments behind a variance.',
+  },
+  {
+    slug: 'spreadsheet',
+    title: 'Print job estimate',
+    feature: 'Cell formulas',
+    blurb: 'Change the print run or a supplier rate to recalculate the cost of a catalogue.',
+  },
+  {
+    slug: 'adaptive',
+    title: 'Renewal queue',
+    feature: 'Adaptive layout',
+    blurb:
+      'Review upcoming renewals at a desk or on a phone. The same rows become a list with expandable account notes.',
+  },
+]
+
+// Still routable from old links and the sitemap. The gallery only lists the working set.
+export const DEMOS: DemoMeta[] = [
+  ...examples,
+  {
+    slug: 'contacts',
+    title: 'Contact directory',
+    feature: 'Search',
+    blurb: 'Find a colleague by name, department or email.',
+  },
+  {
+    slug: 'pricing',
+    title: 'Plan comparison',
+    feature: 'Custom cells',
+    blurb: 'Compare the features included in three sample plans.',
+  },
+  {
+    slug: 'leaderboard',
+    title: 'Player standings',
+    feature: 'Rank columns',
+    blurb: 'Compare ratings and win rates across the field.',
+  },
+  {
+    slug: 'crm',
+    title: 'Sales pipeline',
+    feature: 'Async edits',
+    blurb: 'Update the owner or probability of a deal.',
+  },
+  {
+    slug: 'server-data',
+    title: 'Account approvals',
+    feature: 'Server state',
+    blurb: 'Review an approval while a simulated server confirms or rejects the change.',
+  },
+  {
+    slug: 'org',
+    title: 'Staffing plan',
+    feature: 'Tree data',
+    blurb: 'Expand teams to compare headcount and budget by manager.',
   },
   {
     slug: 'trading',
-    title: 'Trading terminal',
-    blurb: 'Pinned columns, cell-range selection, and prices that tick live with flash animation.',
-    tags: ['Pinned columns', 'Range select', 'Live flash'],
-    theme: 'midnight',
-    accent: '#6ec7ff',
-    kind: 'complex',
+    title: 'Market watch',
+    feature: 'Pinned columns',
+    blurb: 'Keep symbols in view as the simulated quotes change.',
   },
   {
     slug: 'projects',
     title: 'Project tracker',
-    blurb: 'Master/detail rows expand into task lists, with progress bars, status, and pagination.',
-    tags: ['Master/detail', 'Progress', 'Pagination'],
-    theme: 'stripe',
-    accent: '#635bff',
-    kind: 'complex',
+    feature: 'Row details',
+    blurb: 'Open a project to see its tasks and owners.',
   },
   {
     slug: 'themes',
-    title: 'Theme switcher',
-    blurb: 'One dataset, eight shipped themes, live striped/bordered/compact toggles.',
-    tags: ['8 themes', 'Density', 'Live'],
-    theme: 'default',
-    accent: '#d8b46d',
-    kind: 'complex',
+    title: 'Table themes',
+    feature: 'CSS tokens',
+    blurb: 'Compare the same rows across the eight packaged themes.',
   },
 ]
-
-export const getDemo = (slug: string): DemoMeta | undefined => DEMOS.find((d) => d.slug === slug)
+export const getDemo = (slug: string) => DEMOS.find((item) => item.slug === slug)

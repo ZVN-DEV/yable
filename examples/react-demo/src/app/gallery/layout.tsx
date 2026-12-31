@@ -10,9 +10,9 @@ import '@zvndev/yable-themes/rose.css'
 import '@zvndev/yable-themes/mono.css'
 
 export const metadata: Metadata = {
-  title: 'Gallery — Yable in 14 tables',
+  title: 'Gallery · Yable table examples',
   description:
-    'Fourteen live Yable tables, from a 30-second contact list to adaptive mobile cards, server data, a 50,000-row virtualized grid, a real formula spreadsheet, pivots, row grouping, and a live trading terminal.',
+    'Interactive Yable examples for large datasets, pivots, grouped totals, editable formulas and mobile layouts.',
 }
 
 export default function GalleryLayout({ children }: { children: React.ReactNode }) {

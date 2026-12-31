@@ -9,25 +9,13 @@ const github = 'https://github.com/ZVN-DEV/yable'
 const npm = 'https://www.npmjs.com/package/@zvndev/yable-react'
 const menu = [
   ['Docs', '/docs'],
-  ['Gallery', '/gallery'],
+  ['Examples', '/gallery'],
   ['Playground', '/playground'],
 ]
 
 function Wordmark() {
   return (
     <Link href="/" className={s.logo} aria-label="Yable home">
-      <svg
-        aria-hidden="true"
-        width="39"
-        height="39"
-        viewBox="0 0 48 48"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-      >
-        <rect x="2" y="5" width="44" height="38" rx="7" fill="var(--sun)" />
-        <path d="M3 17h42M3 30h42M17 17v25M31 17v25" />
-      </svg>
       Yable
     </Link>
   )
@@ -90,7 +78,7 @@ function SiteHeader() {
           </a>
         </nav>
         <Link href="/docs/quickstart" data-lf="cta.docs" className={s.start}>
-          Get started
+          Get started ↗
         </Link>
         <button
           ref={toggle}
@@ -146,7 +134,7 @@ function SiteFooter() {
         </nav>
         <nav aria-label="Try Yable">
           <h2>Try Yable</h2>
-          <Link href="/gallery">Gallery</Link>
+          <Link href="/gallery">Examples</Link>
           <Link href="/playground">Playground</Link>
           <Link href="/drag-lab" data-lf="cta.drag_lab">
             Drag lab

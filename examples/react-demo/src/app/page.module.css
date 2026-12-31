@@ -2,348 +2,145 @@
   width: var(--shell);
   margin: auto;
 }
-.front {
-  overflow: clip;
-  background-color: var(--lavender);
-  background-image:
-    linear-gradient(#50419b12 1px, transparent 1px),
-    linear-gradient(90deg, #50419b12 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: center top;
-  padding-bottom: 48px;
-}
-.hero {
+.intro {
+  padding: 54px 0 50px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  padding: 34px 2.5% 36px 0;
+  gap: 42px;
 }
 .intro h1,
-.bSides h2,
+.more h2,
 .setup h2 {
-  font-family: var(--font-display);
+  font-stretch: 77%;
+  font-weight: 610;
+  letter-spacing: -0.036em;
+  word-spacing: 0.045em;
+  line-height: 1;
 }
 .intro h1 {
-  font-size: clamp(72px, 7.45vw, 106px);
-  line-height: 0.9;
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  margin-left: -0.04em;
+  font-size: clamp(54px, 5.05vw, 78px);
+  margin-left: -0.035em;
 }
 .intro p,
-.bSides p,
 .setup p {
-  font-size: clamp(18px, 1.48vw, 21px);
+  font-size: 18px;
   line-height: 1.4;
-  letter-spacing: -0.025em;
-  font-weight: 500;
-  margin-top: 22px;
+  letter-spacing: -0.02em;
+  max-width: 335px;
+  color: #42484e;
 }
-.mascot {
-  width: 37.5%;
-  height: auto;
-  transform: rotate(-3deg);
-  animation: arrive 0.6s cubic-bezier(0.18, 0.87, 0.35, 1.15);
+.intro p {
+  margin-bottom: 3px;
 }
-@keyframes arrive {
-  from {
-    transform: translate(26px, -11px) rotate(4deg);
-  }
-}
-.hint {
-  display: flex;
-  justify-content: space-between;
-  gap: 15px;
-  margin-top: 24px;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  font-weight: 500;
-}
-.hint a {
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.bSides,
+.more,
 .setup {
-  border-top: 2px solid var(--ink);
-  padding: 96px 0;
-}
-.bSides .wrap,
-.setup .wrap {
   display: grid;
-  grid-template-columns: 42% minmax(0, 1fr);
-  gap: 8%;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 64px;
+  padding: 72px 0;
+  border-top: 1px solid var(--ink);
 }
-.bSides h2,
+.more {
+  margin-top: 62px;
+}
+.more h2,
 .setup h2 {
-  font-size: clamp(50px, 5.4vw, 78px);
-  line-height: 0.95;
-  font-weight: 800;
-  letter-spacing: -0.043em;
-}
-.bSides p,
-.setup p {
-  max-width: 400px;
-  font-size: 19px;
-}
-.cta {
-  display: inline-flex;
-  gap: 18px;
-  align-items: center;
-  font-weight: 700;
-  border-radius: 99px;
-  border: 2px solid;
-  background: var(--sun);
-  box-shadow: 0 3px;
-  line-height: 1;
-  padding: 15px 22px;
-  margin-top: 30px;
-}
-.cta span {
-  font-size: 20px;
-}
-.cta:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 5px;
-}
-.bSides nav {
-  border-top: 1.5px solid;
-}
-.bSides nav a {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  border-bottom: 1.5px solid;
-  padding: 16px 6px;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-  font-size: 24px;
-  line-height: 1.25;
-}
-.bSides nav a:hover .art {
-  transform: rotate(-9deg) scale(1.07);
-}
-.bSides nav a:hover {
-  color: var(--grape);
-}
-.bSides nav small {
-  display: block;
-  margin-top: 4px;
-  font-size: 15px;
-  font-weight: 500;
-  color: #514e59;
-  letter-spacing: -0.01em;
-}
-.bSides nav a span:last-child {
-  margin-left: auto;
-  font-size: 28px;
-  font-weight: 500;
-}
-.art {
-  flex: none;
-  width: 64px;
-  aspect-ratio: 1;
-  border-radius: 3px;
-  background: repeating-radial-gradient(circle at 20% 80%, #151519 0 4px, #ff94bd 5px 9px);
-  transition: transform 0.2s;
-}
-.art[data-cover='1'] {
-  background: repeating-linear-gradient(125deg, #232371 0 5px, transparent 6px 13px), #76ead0;
-}
-.art[data-cover='2'] {
-  background:
-    radial-gradient(circle, #ffdf48 0 33%, transparent 34%),
-    repeating-conic-gradient(from 45deg, #fd703d 0 15deg, #5231c8 15deg 30deg);
-}
-.art[data-cover='3'] {
-  background: conic-gradient(#1e1c24 25%, #c6bcff 0 50%, #1e1c24 0 75%, #c6bcff 0) 0 0/32px 32px;
+  font-size: clamp(35px, 3.3vw, 48px);
 }
 .setup {
-  background: var(--sun);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.setup .cta {
-  background: white;
-}
-.setup code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-}
-.install,
-.code {
-  background: white;
-  border: 2px solid;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 4px;
+.setup p {
+  margin-top: 20px;
+  max-width: 435px;
 }
 .install {
-  margin-top: 28px;
+  margin: 36px 0 24px;
 }
-.install div,
-.code > div:first-child {
+.install > div,
+.code > div {
   display: flex;
   align-items: center;
-  gap: 17px;
-  padding: 12px 17px;
-  font-weight: 700;
-  font-size: 15px;
-  background: var(--paper);
-  border-bottom: 1.5px solid;
+  gap: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 550;
 }
 .install button[aria-pressed='true'] {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.install button:hover,
-.code button:hover {
-  color: var(--grape);
+.setup button:hover,
+.cta:hover {
+  color: var(--change);
 }
 .install button:last-child,
 .code button {
-  margin-left: auto;
   display: flex;
-  gap: 6px;
   align-items: center;
+  gap: 7px;
+  margin-left: auto;
   font-size: 14px;
 }
-.install > code {
-  display: block;
-  padding: 17px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
+.install code,
 .code pre {
-  padding: 22px;
-  overflow: auto;
-  font-size: 15px;
-  line-height: 1.5;
+  display: block;
+  background: var(--tint);
+  font: 14px/1.55 var(--font-mono);
+  padding: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-@media (max-width: 1000px) {
-  .bSides .wrap,
-  .setup .wrap {
-    gap: 5%;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .intro h1 {
-    font-size: 7.15vw;
+.cta {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1170px) {
+  .intro {
+    display: block;
+    padding: 42px 0;
   }
   .intro p {
-    font-size: 1.9vw;
+    max-width: none;
+    margin-top: 15px;
   }
-  .install div {
-    gap: 10px;
+  .more,
+  .setup {
+    gap: 34px;
   }
 }
 @media (max-width: 760px) {
-  .hero {
-    padding: 25px 0 23px;
-    position: relative;
-    display: block;
+  .intro {
+    padding: 32px 0 28px;
   }
   .intro h1 {
-    font-size: 8.5vw;
-    line-height: 0.95;
-  }
-  .intro p {
-    font-size: 16px;
-    max-width: 500px;
-    margin-top: 17px;
-  }
-  .mascot {
-    position: absolute;
-    width: 39%;
-    right: 0;
-    top: 23px;
-  }
-  .hint {
-    font-size: 14px;
-    flex-wrap: wrap;
-  }
-  .front {
-    padding-bottom: 32px;
-    background-size: 34px 34px;
-  }
-  .bSides,
-  .setup {
-    padding: 52px 0;
-  }
-  .bSides .wrap,
-  .setup .wrap {
-    display: flex;
-    align-items: stretch;
-    flex-direction: column;
-    gap: 36px;
-  }
-  .bSides h2,
-  .setup h2 {
-    font-size: clamp(45px, 10vw, 60px);
-  }
-  .bSides p,
-  .setup p {
-    margin-top: 14px;
-    font-size: 17px;
-  }
-  .bSides nav a {
-    gap: 14px;
-    font-size: 20px;
-  }
-  .bSides nav small {
-    font-size: 14px;
-  }
-  .art {
-    width: 52px;
-  }
-  .cta {
-    margin-top: 22px;
-  }
-  .install div {
-    gap: 12px;
-    padding: 12px;
-    font-size: 14px;
-  }
-  .code pre {
-    padding: 14px;
-    font-size: 14px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-}
-@media (max-width: 520px) {
-  .hero {
-    padding-top: 28px;
-  }
-  .intro h1 {
-    font-size: 9.3vw;
-  }
-  .intro p {
-    margin-top: 26px;
-    letter-spacing: -0.015em;
-  }
-  .mascot {
-    width: 39%;
-    right: -1%;
-    top: 21px;
-    transform: rotate(-4deg);
-  }
-}
-
-@media (max-width: 380px) {
-  .intro p {
-    font-size: 15px;
-    margin-top: 22px;
+    font-size: clamp(42px, 11.6vw, 66px);
+    max-width: 13em;
+    line-height: 1.02;
     text-wrap: balance;
   }
-  .intro p br {
-    display: none;
+  .intro p,
+  .setup p {
+    font-size: 16px;
   }
-  .install div {
-    gap: 8px;
-    padding-inline: 9px;
+  .more,
+  .setup {
+    display: flex;
+    flex-direction: column;
+    padding: 38px 0;
+    gap: 24px;
   }
-  .install button {
+  .more {
+    margin-top: 36px;
+  }
+  .install > div {
+    gap: 13px;
+  }
+  .install code,
+  .code pre {
+    padding: 14px;
     font-size: 13px;
   }
 }
