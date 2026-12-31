@@ -1,4 +1,4 @@
-// Single source of truth for the gallery — used by the index grid and each demo frame.
+// Single source of truth for the gallery: used by the index grid and each demo frame.
 
 export type DemoKind = 'simple' | 'complex'
 
@@ -26,7 +26,7 @@ export const DEMOS: DemoMeta[] = [
   {
     slug: 'pricing',
     title: 'Pricing comparison',
-    blurb: 'A table that does not look like a table — grouped feature rows, check/cross cells.',
+    blurb: 'A table that does not look like a table: grouped feature rows, check/cross cells.',
     tags: ['Custom cells', 'Grouped rows', 'Static'],
     theme: 'mono',
     accent: '#b8b0a4',
@@ -54,7 +54,7 @@ export const DEMOS: DemoMeta[] = [
   {
     slug: 'spreadsheet',
     title: 'Budget spreadsheet',
-    blurb: 'Real formula engine: type =SUM(B2:E2), drag the fill handle, paste a block.',
+    blurb: 'Edit a quarter to recalculate the annual total, drag the fill handle or paste a block.',
     tags: ['Formulas', 'Fill handle', 'Clipboard', 'Keyboard'],
     theme: 'compact',
     accent: '#76d8b7',
@@ -63,7 +63,7 @@ export const DEMOS: DemoMeta[] = [
   {
     slug: 'crm',
     title: 'Sales CRM',
-    blurb: 'Inline editing with optimistic async commits — pending, saved, and error states.',
+    blurb: 'Inline editing with optimistic async commits: pending, saved, and error states.',
     tags: ['Inline edit', 'Async commits', 'Selects'],
     theme: 'default',
     accent: '#d8b46d',
@@ -81,7 +81,7 @@ export const DEMOS: DemoMeta[] = [
   {
     slug: 'grouping',
     title: 'Sales by region',
-    blurb: 'The 0.6.0 feature: group by region → category, collapsible headers, rolled-up totals.',
+    blurb: 'Group by region → category, collapsible headers, rolled-up totals.',
     tags: ['Row grouping', 'Aggregation', 'Expand'],
     theme: 'ocean',
     accent: '#57c6d8',

@@ -1,5 +1,7 @@
 'use client'
 
+import s from '../commit-stories.module.css'
+
 import { useState, useMemo } from 'react'
 import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
@@ -32,10 +34,10 @@ export default function PerColumnStory() {
           const next = { ...row }
           for (const p of mine) (next as any)[p.columnId] = p.value
           return next
-        })
+        }),
       )
     },
-    []
+    [],
   )
 
   const avatarColumnCommit = useMemo(
@@ -43,12 +45,10 @@ export default function PerColumnStory() {
       setLog((l) => [...l, `avatar.commit called for ${patch.rowId}`])
       await new Promise((r) => setTimeout(r, 1000))
       setData((rows) =>
-        rows.map((row) =>
-          row.id === patch.rowId ? { ...row, avatar: patch.value } : row
-        )
+        rows.map((row) => (row.id === patch.rowId ? { ...row, avatar: patch.value } : row)),
       )
     },
-    []
+    [],
   )
 
   const columns = useMemo(
@@ -60,7 +60,7 @@ export default function PerColumnStory() {
         commit: avatarColumnCommit,
       }) as any,
     ],
-    [avatarColumnCommit]
+    [avatarColumnCommit],
   )
 
   const table = useTable({
@@ -72,18 +72,15 @@ export default function PerColumnStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
+    <main className={s.story}>
       <h1>Per-column commit override</h1>
       <p>
-        Editing &quot;Name&quot; routes through the table-level <code>onCommit</code>.
-        Editing &quot;Avatar&quot; routes through the column-level{' '}
-        <code>commit</code>. Edit one of each in quick succession to see they fire
-        in parallel.
+        Editing &quot;Name&quot; routes through the table-level <code>onCommit</code>. Editing
+        &quot;Avatar&quot; routes through the column-level <code>commit</code>. Edit one of each in
+        quick succession to see they fire in parallel.
       </p>
       <Table table={table} />
-      <pre style={{ marginTop: 16, fontSize: 12 }}>
-        {log.join('\n') || '(no calls yet)'}
-      </pre>
+      <pre style={{ marginTop: 16, fontSize: 12 }}>{log.join('\n') || '(no calls yet)'}</pre>
     </main>
   )
 }

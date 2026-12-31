@@ -1,6 +1,11 @@
 import type { Metadata } from 'next'
 import { codeToHtml } from 'shiki'
-import HomeClient from './HomeClient'
+import Image from 'next/image'
+import Link from 'next/link'
+import { RecordShop } from './RecordShop'
+import { Setup } from './Setup'
+import { DEMOS } from './gallery/_registry'
+import styles from './page.module.css'
 
 export const metadata: Metadata = {
   title: 'Yable — Open-source React data table with pivot tables, formulas, and async commits',
@@ -9,64 +14,37 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 }
 
-const codeSnippets = {
-  install: `npm install @zvndev/yable-react @zvndev/yable-themes`,
-  basic: `import { useTable, Table } from '@zvndev/yable-react'
-import '@zvndev/yable-themes/midnight.css'
+const example = `'use client'
 
-const columns = [
-  { accessorKey: 'name', header: 'Name' },
-  { accessorKey: 'email', header: 'Email' },
-  { accessorKey: 'role', header: 'Role' },
+import { Table, useTable } from '@zvndev/yable-react'
+import '@zvndev/yable-themes'
+
+const data = [
+  { album: 'After Hours', sold: 148 },
+  { album: 'Peach Season', sold: 96 },
 ]
 
-function App() {
-  const table = useTable({ data, columns })
-  return <Table table={table} striped stickyHeader />
-}`,
-  edit: `import { CellInput, CellSelect, createColumnHelper } from '@zvndev/yable-react'
-
-const col = createColumnHelper<Employee>()
-
 const columns = [
-  col.accessor('name', {
-    header: 'Name',
-    cell: CellInput,
-    enableEditing: true,
-  }),
-  col.accessor('role', {
-    header: 'Role',
-    cell: CellSelect,
-    editOptions: ['Engineer', 'Designer', 'PM'],
-  }),
-]`,
-  formula: `import { FormulaEngine } from '@zvndev/yable-core'
+  { accessorKey: 'album', header: 'Album' },
+  { accessorKey: 'sold', header: 'Sold' },
+]
 
-const engine = new FormulaEngine()
-engine.register('A1', 42)
-engine.register('A2', '=SUM(A1, 10)')
-engine.evaluate('A2') // → 52`,
-  pivot: `const table = useTable({
-  data: sales,
-  columns,
-  pivotConfig: {
-    rows: ['region'],
-    columns: ['quarter'],
-    values: [{ field: 'revenue', aggregate: 'sum' }],
-  },
-})`,
-}
+export default function Records() {
+  const table = useTable({
+    data, columns, enableColumnReorder: true,
+  })
+  return <Table table={table} />
+}`
+
+const playlist = [
+  ['spreadsheet', 'Budget spreadsheet', 'Formulas and fill handles'],
+  ['virtualized', '50,000 rows', 'Row virtualization'],
+  ['crm', 'Sales CRM', 'Editing and async commits'],
+  ['adaptive', 'Account desk', 'Responsive card layouts'],
+]
 
 export default async function Home() {
-  const highlighted: Record<string, string> = {}
-  for (const [key, code] of Object.entries(codeSnippets)) {
-    const lang = key === 'install' ? 'bash' : 'tsx'
-    highlighted[key] = await codeToHtml(code, {
-      lang,
-      theme: 'github-dark',
-    })
-  }
-
+  const highlighted = await codeToHtml(example, { lang: 'tsx', theme: 'github-light' })
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -79,7 +57,6 @@ export default async function Home() {
       priceCurrency: 'USD',
     },
     license: 'https://opensource.org/licenses/MIT',
-    softwareVersion: '0.10.2',
     description: metadata.description,
     url: 'https://github.com/ZVN-DEV/yable',
   }
@@ -90,7 +67,70 @@ export default async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomeClient codeBlocks={highlighted} />
+      <main>
+        <div className={styles.front}>
+          <div className={styles.wrap}>
+            <div className={styles.hero}>
+              <div className={styles.intro}>
+                <h1>
+                  React tables,
+                  <br />
+                  wide open.
+                </h1>
+                <p>
+                  A free, open-source data grid for React. <br />
+                  Drag a column, paste prices or try a pivot.
+                </p>
+              </div>
+              <Image
+                priority
+                unoptimized
+                src="/record-runner.webp"
+                alt=""
+                width={1536}
+                height={1024}
+                className={styles.mascot}
+              />
+            </div>
+            <RecordShop />
+            <div className={styles.hint}>
+              <span>Edit a price to see revenue change. Your edits stay in this tab.</span>
+              <Link href="/playground">Open playground ↗</Link>
+            </div>
+          </div>
+        </div>
+        <section className={styles.bSides}>
+          <div className={styles.wrap}>
+            <div>
+              <h2>
+                More on
+                <br />
+                the B-side.
+              </h2>
+              <p>
+                Formulas, grouping and pivot tables all ship under the MIT license. No per-developer
+                fees.
+              </p>
+              <Link href="/gallery" className={styles.cta} data-lf="cta.gallery">
+                All {DEMOS.length} examples <span>↗</span>
+              </Link>
+            </div>
+            <nav aria-label="Featured examples">
+              {playlist.map(([slug, name, desc], i) => (
+                <Link href={'/gallery/' + slug} key={slug}>
+                  <span className={styles.art} data-cover={i} />
+                  <span>
+                    {name}
+                    <small>{desc}</small>
+                  </span>
+                  <span aria-hidden="true">↗</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </section>
+        <Setup code={example} highlighted={highlighted} />
+      </main>
     </>
   )
 }

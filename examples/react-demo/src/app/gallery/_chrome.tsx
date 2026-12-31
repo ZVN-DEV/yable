@@ -3,22 +3,20 @@ import type { ReactNode } from 'react'
 import s from './gallery.module.css'
 import { DEMOS, getDemo, type DemoMeta } from './_registry'
 
-// Light themes render on a light pane; everything else sits on the dark stage.
-const LIGHT_THEMES = new Set(['default', 'stripe', 'compact', 'mono', 'rose', 'forest', 'ocean'])
-
 export function DemoFrame({ slug, children }: { slug: string; children: ReactNode }) {
   const demo = getDemo(slug)!
   const idx = DEMOS.findIndex((d) => d.slug === slug)
   const prev = idx > 0 ? DEMOS[idx - 1] : undefined
   const next = idx < DEMOS.length - 1 ? DEMOS[idx + 1] : undefined
-  const accent = { ['--accent' as string]: demo.accent } as React.CSSProperties
 
   return (
-    <main className={s.frame} style={accent}>
+    <main className={s.frame}>
       <nav className={s.crumbs}>
         <Link href="/gallery">Gallery</Link>
         <span>/</span>
         <span>{demo.title}</span>
+        <span>/</span>
+        <span>Sample data</span>
       </nav>
 
       <header>
@@ -36,9 +34,7 @@ export function DemoFrame({ slug, children }: { slug: string; children: ReactNod
         </div>
       </header>
 
-      <div className={LIGHT_THEMES.has(demo.theme) ? `${s.stage} ${s.stageLight}` : s.stage}>
-        {children}
-      </div>
+      <div className={s.stage}>{children}</div>
 
       <nav className={s.nav}>
         {prev ? (

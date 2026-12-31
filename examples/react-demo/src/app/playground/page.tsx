@@ -35,8 +35,6 @@ interface Employee {
   completion: number
 }
 
-const CURRENT_VERSION = '0.5.0'
-
 const departments = ['Engineering', 'Design', 'Product', 'Marketing', 'Sales']
 const roles = [
   'Intern',
@@ -472,11 +470,12 @@ function buildColumns(
 /* ── Playground Page ─────────────────────────────────────────────────────── */
 
 export default function PlaygroundPage() {
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [designerMode, setDesignerMode] = useState<DesignerMode>('simple')
   const [tableProfile, setTableProfile] = useState<TableProfileId>('default')
   // Theme
-  const [theme, setTheme] = useState<ThemeId>('midnight')
-  const [colorScheme, setColorScheme] = useState<'dark' | 'light'>('dark')
+  const [theme, setTheme] = useState<ThemeId>('default')
+  const [colorScheme, setColorScheme] = useState<'dark' | 'light'>('light')
 
   // Table props
   const [striped, setStriped] = useState(true)
@@ -617,12 +616,6 @@ export default function PlaygroundPage() {
     configProfile: 'reviewGrid',
   })
 
-  // Sync color scheme to <html> so CSS theme selectors work correctly
-  // (only one ancestor data-yable-theme should exist at a time)
-  useEffect(() => {
-    document.documentElement.setAttribute('data-yable-theme', colorScheme)
-  }, [colorScheme])
-
   useEffect(() => {
     serverOverridesRef.current = serverOverrides
   }, [serverOverrides])
@@ -759,12 +752,21 @@ export default function PlaygroundPage() {
   }, [])
 
   return (
-    <div className={s.playground}>
+    <div className={s.playground} data-yable-theme={colorScheme}>
       {/* ── Control Panel ──────────────────────────────────────────────── */}
-      <aside className={s.panel}>
+      <button
+        type="button"
+        className={s.options}
+        aria-expanded={optionsOpen}
+        aria-controls="table-options"
+        onClick={() => setOptionsOpen(!optionsOpen)}
+      >
+        Table settings <span>{optionsOpen ? 'Close' : 'Open'}</span>
+      </button>
+      <aside className={s.panel} id="table-options" data-open={optionsOpen}>
         <div className={s.panelHeader}>
           <h1 className={s.panelTitle}>Yable Playground</h1>
-          <p className={s.panelSub}>Interactive table workbench</p>
+          <p className={s.panelSub}>Interactive sample data</p>
         </div>
 
         <Section title="Mode">
@@ -969,7 +971,6 @@ export default function PlaygroundPage() {
 
         <div className={s.panelFooter}>
           <span className={s.footerBrand}>@zvndev/yable-react</span>
-          <span className={s.footerVersion}>{`v${CURRENT_VERSION}`}</span>
         </div>
       </aside>
 
@@ -1011,16 +1012,6 @@ export default function PlaygroundPage() {
 
         {showSearch && (
           <div className={s.searchBar}>
-            <svg
-              className={s.searchIcon}
-              width="16"
-              height="16"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden
-            >
-              <path d="M10.8 10.8a4.8 4.8 0 1 1 .8-.8l3.2 3.2-.8.8-3.2-3.2Z" fill="currentColor" />
-            </svg>
             <GlobalFilter table={table} placeholder="Search across all columns..." />
           </div>
         )}

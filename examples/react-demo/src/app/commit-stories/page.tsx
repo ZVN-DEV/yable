@@ -6,7 +6,7 @@ const stories = [
     slug: 'flaky-network',
     title: 'Flaky network',
     detail:
-      'Half of all commits fail at random — watch the retry and error states recover an edit.',
+      'Each commit has a 50% chance of failure. Watch the retry and error states recover an edit.',
   },
   {
     slug: 'slow-network',
@@ -21,7 +21,7 @@ const stories = [
   {
     slug: 'bulk-save',
     title: 'Bulk save',
-    detail: 'autoCommit: false — stage many edits, then flush them to the server in one batch.',
+    detail: 'With autoCommit off, stage many edits, then flush them to the server in one batch.',
   },
   {
     slug: 'per-column',
@@ -43,9 +43,8 @@ export default function CommitStoriesIndex() {
           <span className={s.eyebrow}>Async commits</span>
           <h1 className={s.title}>Commit stories</h1>
           <p className={s.subtitle}>
-            Manual QA scenarios for the async cell-commit pipeline. Each one is a live table — edit
-            a cell and watch the optimistic commit, retry, and error states behave under different
-            network conditions.
+            Edit sample data in five live tables. See how Yable handles delays, retries and
+            conflicts with a simulated server.
           </p>
         </header>
 

@@ -1,0 +1,473 @@
+.shop {
+  position: relative;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 6px 0 var(--ink);
+  overflow: hidden;
+  --line: #e4e3ea;
+}
+.shop button,
+.toolbar,
+.search,
+.toolbar h2,
+.switch,
+.bottom,
+.pager,
+.history,
+.summary,
+.album {
+  display: flex;
+  align-items: center;
+}
+.shop button {
+  justify-content: center;
+  gap: 7px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.shop button:disabled {
+  opacity: 0.36;
+}
+.shop button:not(:disabled):hover {
+  background: #eeebff;
+}
+.toolbar {
+  padding: 18px 22px;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.toolbar h2 {
+  font: 800 25px/1 var(--font-display);
+  letter-spacing: -0.045em;
+  gap: 11px;
+}
+.disc {
+  width: 29px;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    circle,
+    #141317 0 7%,
+    #ff77a9 8% 32%,
+    #141317 33% 49%,
+    #54525a 50% 52%,
+    #141317 53%
+  );
+  border-radius: 50%;
+}
+.sample {
+  font-size: 13px;
+  color: #666373;
+  border-left: 1px solid #cfccd9;
+  padding-left: 15px;
+}
+.search {
+  margin-left: auto;
+  gap: 8px;
+  border: 1px solid #d5d3dc;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: #64616d;
+  height: 40px;
+}
+.search input {
+  width: 156px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.search input:focus-visible {
+  outline: 0;
+}
+.search:focus-within {
+  box-shadow: 0 0 0 2px var(--grape);
+}
+.search input::placeholder {
+  color: #726e7a;
+}
+.switch {
+  background: #f2f1f6;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+.switch button {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: #514e5d;
+}
+.switch button[aria-pressed='true'] {
+  color: white;
+  background: var(--ink);
+}
+.switch button[aria-pressed='true']:hover {
+  background: #363440;
+}
+.reset,
+.bottom button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+.shop :global(.yable) {
+  --yable-font-family: var(--font-body), sans-serif;
+  --yable-bg: #fff;
+  --yable-bg-header: #f7f6fa;
+  --yable-bg-row-hover: #f7f6ff;
+  --yable-border-color: var(--line);
+  --yable-border-color-strong: var(--line);
+  --yable-text-header: #514f5f;
+  --yable-text-primary: var(--ink);
+  --yable-accent: var(--grape);
+  --yable-font-size: 15px;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+}
+.shop :global(.yable-th),
+.shop :global(.yable-td) {
+  padding: 0 18px;
+  border-right: 1px solid var(--line);
+  letter-spacing: -0.01em;
+}
+.shop :global(.yable-th:last-child),
+.shop :global(.yable-td:last-child) {
+  border-right: none;
+}
+.shop :global(.yable-th) {
+  height: 44px;
+  text-transform: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shop :global(.yable-th-content) {
+  touch-action: pan-y;
+  gap: 6px;
+}
+.shop :global(.yable-sort-indicator) {
+  opacity: 1;
+}
+.shop :global(.yable-td) {
+  height: 59px;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.shop :global(.yable-td[data-column-id='price']),
+.shop :global(.yable-td[data-column-id='sold']),
+.shop :global(.yable-td[data-column-id='title']),
+.shop :global(.yable-td[data-column-id='artist']) {
+  cursor: text;
+}
+.shop :global(.yable-td[data-editing]) {
+  padding: 0 6px;
+}
+.shop :global(.yable-td:first-child),
+.shop :global(.yable-th:first-child) {
+  padding-left: 23px;
+}
+.shop :global(.yable-td strong) {
+  font-weight: 700;
+}
+.album {
+  gap: 13px;
+  font-weight: 700;
+}
+.album > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.album small {
+  display: none;
+}
+.cover {
+  width: 37px;
+  height: 37px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+.genre {
+  background: #ded6ff;
+  color: #492f96;
+  display: inline-block;
+  line-height: 1.2;
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.genre[data-genre='Indie'] {
+  background: #ffe2bf;
+  color: #823c09;
+}
+.genre[data-genre='Jazz'] {
+  background: #d4eaff;
+  color: #124c83;
+}
+.genre[data-genre='Soul'] {
+  background: #ffd8e8;
+  color: #852448;
+}
+.genre[data-genre='Rock'] {
+  background: #d2f5d9;
+  color: #145833;
+}
+.bottom {
+  border-top: 1px solid var(--line);
+  padding: 12px 17px;
+  gap: 18px;
+  color: #595663;
+  font-size: 14px;
+}
+.bottom strong {
+  margin-left: 5px;
+  color: var(--ink);
+}
+.history {
+  border-right: 1px solid var(--line);
+  padding-right: 14px;
+}
+.pager {
+  margin-left: auto;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.pager button {
+  border: 1px solid var(--line);
+}
+.pager button:first-child {
+  margin-left: 8px;
+}
+.empty {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 80px 0;
+}
+.empty button {
+  text-decoration: underline;
+}
+.summary,
+.notice {
+  padding: 14px 20px;
+  gap: 8px;
+  font-size: 15px;
+  background: #eeebff;
+}
+.summary select {
+  font-weight: 700;
+}
+.pivot :global(.yable-tr:last-child .yable-td) {
+  background: #fff5c2;
+  font-weight: 700;
+}
+@media (max-width: 940px) {
+  .sample {
+    font-size: 12px;
+    padding-left: 6px;
+    border: 0;
+    white-space: nowrap;
+  }
+  .toolbar {
+    gap: 9px;
+  }
+  .toolbar h2 {
+    white-space: nowrap;
+    font-size: 22px;
+  }
+  .search input {
+    width: 112px;
+  }
+  .switch button {
+    padding-inline: 10px;
+  }
+}
+@media (min-width: 761px) and (max-width: 850px) {
+  .toolbar {
+    padding-inline: 12px;
+    gap: 7px;
+  }
+  .toolbar h2 {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .sample {
+    padding-left: 0;
+  }
+  .switch button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .shop {
+    border-radius: 13px;
+    box-shadow: 0 4px 0;
+  }
+  .toolbar {
+    padding: 13px 12px;
+    gap: 12px 6px;
+    flex-wrap: wrap;
+  }
+  .toolbar h2 {
+    font-size: 21px;
+    gap: 7px;
+  }
+  .disc {
+    width: 23px;
+  }
+  .sample {
+    display: block;
+    font-size: 12px;
+    border: none;
+    padding-left: 3px;
+  }
+  .reset {
+    margin-left: auto;
+  }
+  .search {
+    order: 1;
+    flex: 1 1 100px;
+    min-width: 0;
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .search input {
+    width: 0;
+    flex: 1;
+    font-size: 16px;
+  }
+  .search input::placeholder {
+    font-size: 13px;
+  }
+  .switch {
+    order: 2;
+  }
+  .switch button {
+    padding: 0 8px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .switch svg {
+    width: 15px;
+  }
+  .album small {
+    display: block;
+    font-weight: 500;
+    color: #645f71;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .shop :global(.yable-th),
+  .shop :global(.yable-td) {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+  .shop :global(.yable-td:first-child),
+  .shop :global(.yable-th:first-child) {
+    padding-left: 13px;
+  }
+  .album {
+    gap: 8px;
+  }
+  .pivot :global(.yable-th),
+  .pivot :global(.yable-td) {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .pivot :global(.yable-td:first-child),
+  .pivot :global(.yable-th:first-child) {
+    padding-left: 9px;
+  }
+  .shop :global(.yable-th-content) {
+    gap: 3px;
+  }
+  .shop :global(.yable-th) {
+    font-size: 13px;
+  }
+  .shop :global(.yable-td[data-editing] input) {
+    font-size: 16px;
+    padding: 0 3px;
+  }
+  .bottom {
+    gap: 7px;
+    padding: 9px 6px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .bottom strong {
+    margin: 0;
+    display: block;
+  }
+  .history {
+    padding: 0;
+    border: none;
+  }
+  .pager {
+    gap: 4px;
+  }
+  .pager button:first-child {
+    margin-left: 0;
+  }
+  .summary {
+    padding: 12px 10px;
+    font-size: 14px;
+  }
+}
+
+.shop button.heading {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  cursor: grab;
+}
+.shop button.heading:hover {
+  background: none;
+  color: var(--grape);
+}
+.shop button.heading:active {
+  cursor: grabbing;
+}
+.shop :global(.yable-th-content) {
+  overflow: visible;
+}
+
+@media (max-width: 380px) {
+  .sample {
+    font-size: 11px;
+  }
+  .toolbar {
+    padding-inline: 8px;
+    gap: 9px 4px;
+  }
+  .disc {
+    width: 18px;
+  }
+  .toolbar h2 {
+    gap: 4px;
+  }
+  .switch button {
+    padding: 0 6px;
+  }
+  .switch svg {
+    display: none;
+  }
+  .toolbar h2 {
+    font-size: 18px;
+  }
+  .search {
+    flex-basis: 80px;
+  }
+  .search input::placeholder {
+    font-size: 12px;
+  }
+  .pivot :global(.yable-td),
+  .pivot :global(.yable-th) {
+    font-size: 12px;
+  }
+  .history button,
+  .pager button {
+    width: 30px;
+  }
+}

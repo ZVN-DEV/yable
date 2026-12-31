@@ -1,28 +1,31 @@
 /* ============================================================================
    Pretext + Yable Demo
    Proves pixel-perfect variable-height virtualization using Pretext.
-   Dark, technical aesthetic — the data speaks for itself.
    ============================================================================ */
 
 .page {
-  --px-bg: #08080a;
-  --px-surface: #111114;
-  --px-surface-2: #18181c;
-  --px-border: rgba(255, 255, 255, 0.08);
-  --px-text: #e8e6e3;
-  --px-text-soft: rgba(232, 230, 227, 0.65);
-  --px-text-muted: rgba(232, 230, 227, 0.38);
-  --px-accent: #22d3ee;
-  --px-accent-soft: rgba(34, 211, 238, 0.12);
-  --px-green: #34d399;
+  --px-bg: var(--paper);
+  --px-surface: #fff;
+  --px-surface-2: #efebfa;
+  --px-border: #d8d4e0;
+  --px-text: var(--ink);
+  --px-text-soft: #494551;
+  --px-text-muted: #625d6c;
+  --px-accent: var(--grape);
+  --px-accent-soft: #eeeaff;
+  --px-green: #086849;
   --px-green-soft: rgba(52, 211, 153, 0.12);
-  --px-amber: #fbbf24;
+  --px-amber: #8d4513;
   --px-red: #f87171;
 
   min-height: 100vh;
   background: var(--px-bg);
   color: var(--px-text);
-  font-family: var(--font-body), -apple-system, system-ui, sans-serif;
+  font-family:
+    var(--font-body),
+    -apple-system,
+    system-ui,
+    sans-serif;
   padding: 0 32px 64px;
   max-width: 1280px;
   margin: 0 auto;
@@ -51,9 +54,7 @@
   font-size: 2rem;
   font-weight: 600;
   letter-spacing: -0.04em;
-  background: linear-gradient(135deg, var(--px-accent), #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ink);
 }
 
 .subtitle {
@@ -214,8 +215,13 @@
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /* ── Table ────────────────────────────────────────────────────────────────── */
@@ -405,5 +411,21 @@
 
   .explainerGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-inline: 16px;
+  }
+  .header,
+  .headerLeft,
+  .controls,
+  .controlGroup {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .explainerGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

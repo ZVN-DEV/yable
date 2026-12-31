@@ -3,15 +3,7 @@
   margin: 0 auto;
   padding: 48px 24px 80px;
   color: var(--yable-color-text, #1a1a2e);
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    Helvetica,
-    Arial,
-    sans-serif;
+  font-family: var(--font-body), sans-serif;
 }
 
 .header {
@@ -24,11 +16,12 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #7c3aed;
+  color: var(--grape);
   margin-bottom: 10px;
 }
 
 .title {
+  font-family: var(--font-display);
   font-size: clamp(28px, 4vw, 44px);
   font-weight: 800;
   line-height: 1.05;
@@ -37,7 +30,7 @@
 }
 
 .accent {
-  color: #7c3aed;
+  color: var(--grape);
 }
 
 .subtitle {
@@ -87,7 +80,7 @@
 
 .segmentActive {
   background: #fff;
-  color: #7c3aed;
+  color: var(--grape);
   box-shadow: 0 1px 3px rgba(20, 20, 50, 0.12);
 }
 
@@ -99,7 +92,7 @@
 
 .sortLabel {
   font-size: 13px;
-  color: #8585a0;
+  color: #646071;
   margin-right: 2px;
 }
 
@@ -167,7 +160,7 @@
 
 .statHint {
   font-size: 12px;
-  color: #9595ac;
+  color: #646071;
 }
 
 .tableWrap {
@@ -182,7 +175,7 @@
   margin-top: 16px;
   font-size: 13px;
   line-height: 1.6;
-  color: #9595ac;
+  color: #646071;
 }
 
 /* Loading skeleton — mirrors the table's column layout while rows generate. */
@@ -246,55 +239,11 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .page {
-    color: #e7e7f0;
-  }
-  .subtitle {
-    color: #a6a6c0;
-  }
+@media (max-width: 600px) {
   .segment {
-    background: #1c1c2b;
+    flex-wrap: wrap;
   }
-  .segmentActive {
-    background: #2a2a3f;
-    color: #c4b5fd;
-  }
-  .ghostBtn,
-  .stat,
-  .tableWrap {
-    background: #16161f;
-    border-color: #2a2a3a;
-  }
-  .ghostBtn {
-    color: #d7d7e4;
-  }
-  .ghostBtn:hover {
-    background: #20202e;
-    border-color: #4c3a86;
-  }
-  .statValue {
-    color: #f4f4fa;
-  }
-  .statLabel {
-    color: #b9b9d0;
-  }
-  .skeleton {
-    background: #16161f;
-  }
-  .skelRow {
-    border-bottom-color: #232333;
-  }
-  .skelHeader {
-    background: #1c1c2b;
-    border-bottom-color: #2a2a3a;
-  }
-  .skelBar {
-    background: linear-gradient(90deg, #20202e 25%, #2a2a3c 37%, #20202e 63%);
-    background-size: 400% 100%;
-  }
-  .skelBarHead {
-    background: linear-gradient(90deg, #262636 25%, #313146 37%, #262636 63%);
-    background-size: 400% 100%;
+  .page {
+    padding: 32px 16px;
   }
 }

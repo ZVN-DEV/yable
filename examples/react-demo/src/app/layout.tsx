@@ -1,15 +1,21 @@
 import type { Metadata } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
+import { Bricolage_Grotesque, DM_Sans, IBM_Plex_Mono } from 'next/font/google'
 import { LITTLE_FRIEND_ENABLED, LITTLE_FRIEND_SITE_KEY } from '@/lib/little-friend'
 import LittleFriendEvents from './little-friend'
+import { SiteChrome } from './SiteChrome'
 import './globals.css'
 import '@zvndev/yable-themes'
 import '@zvndev/yable-themes/default.css'
 import '@zvndev/yable-themes/midnight.css'
 
-const body = IBM_Plex_Sans({
+const display = Bricolage_Grotesque({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+})
+
+const body = DM_Sans({
+  subsets: ['latin'],
   display: 'swap',
   variable: '--font-body',
 })
@@ -41,7 +47,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${mono.variable}`} data-yable-theme="dark">
+    <html lang="en" className={`${body.variable} ${mono.variable} ${display.variable}`}>
       {LITTLE_FRIEND_ENABLED && (
         <head>
           <script
@@ -57,19 +63,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         </head>
       )}
-      <body
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-body), sans-serif',
-          backgroundColor: '#0a0706',
-          color: '#f3eadb',
-          minHeight: '100vh',
-          WebkitFontSmoothing: 'antialiased',
-          MozOsxFontSmoothing: 'grayscale',
-        }}
-      >
+      <body>
         {LITTLE_FRIEND_ENABLED && <LittleFriendEvents />}
-        {children}
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   )
