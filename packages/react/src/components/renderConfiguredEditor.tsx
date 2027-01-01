@@ -47,8 +47,7 @@ export function renderConfiguredEditor<TData extends RowData>(
   if (typeof editConfig.render === 'function') {
     const rowId = cell.row.id
     const columnId = cell.column.id
-    const pending = table.getPendingValue(rowId, columnId)
-    const value = pending !== undefined ? pending : cell.getValue()
+    const value = table.getCellRenderValue(rowId, columnId)
     const validationError = editConfig.validate
       ? editConfig.validate(value, cell.row)
       : (table.getCellErrorMessage(rowId, columnId) ?? null)

@@ -1,8 +1,9 @@
 // @zvndev/yable-react — Context Menu Component
-// Built-in right-click menu with copy, paste, cut, export, sort, pin, hide, auto-size.
+// Right-click commands shared with toolbar and host-provided actions.
 
 import React, { useRef, useEffect, useCallback } from 'react'
 import type { RowData, Table } from '@zvndev/yable-core'
+import { getTableCommands } from '../commands'
 import { ContextMenuItem, type ContextMenuItemDef } from './ContextMenuItem'
 
 export type { ContextMenuItemDef }
@@ -14,7 +15,7 @@ interface ContextMenuProps<TData extends RowData> {
   table: Table<TData>
   /** Column the menu was opened on (right-clicked header/cell). */
   targetColumnId?: string
-  customItems?: ContextMenuItemDef[]
+  customItems?: ContextMenuItemDef[] | ((defaults: ContextMenuItemDef[]) => ContextMenuItemDef[])
 }
 
 export function ContextMenu<TData extends RowData>({
@@ -26,6 +27,7 @@ export function ContextMenu<TData extends RowData>({
   customItems,
 }: ContextMenuProps<TData>) {
   const menuRef = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLElement | null>(null)
 
   // Position adjustment to keep menu within viewport
   useEffect(() => {
@@ -44,21 +46,31 @@ export function ContextMenu<TData extends RowData>({
 
   // Focus first item for keyboard nav
   useEffect(() => {
-    const firstItem = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')
+    trigger.current ??= document.activeElement as HTMLElement | null
+    const firstItem = menuRef.current?.querySelector<HTMLElement>(
+      '[role="menuitem"]:not([aria-disabled="true"])',
+    )
     firstItem?.focus()
   }, [])
 
+  const close = useCallback(() => {
+    if (menuRef.current?.contains(document.activeElement)) trigger.current?.focus()
+    onClose()
+  }, [onClose])
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      e.stopPropagation()
       if (e.key === 'Escape') {
-        onClose()
+        e.preventDefault()
+        close()
         return
       }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
-        const items = menuRef.current?.querySelectorAll<HTMLElement>(
-          '[role="menuitem"]:not([aria-disabled="true"])',
-        )
+        const items = (e.target as HTMLElement)
+          .closest('[role="menu"]')
+          ?.querySelectorAll<HTMLElement>(':scope > [role="menuitem"]:not([aria-disabled="true"])')
         if (!items || items.length === 0) return
 
         const currentIndex = Array.from(items).findIndex((el) => el === document.activeElement)
@@ -72,135 +84,21 @@ export function ContextMenu<TData extends RowData>({
         items[nextIndex]?.focus()
       }
     },
-    [onClose],
+    [close],
   )
 
-  // Resolve the column the sort actions should target. Prefer the column the
-  // user right-clicked; otherwise fall back to the currently focused cell.
-  const resolveSortColumn = () => {
-    if (targetColumnId) {
-      const column = table.getColumn(targetColumnId)
-      if (column) return column
-    }
-    const focused = table.getFocusedCell()
-    if (focused) {
-      return table.getVisibleLeafColumns()[focused.columnIndex]
-    }
-    return undefined
-  }
-
-  // Build default menu items
-  const defaultItems: ContextMenuItemDef[] = [
-    {
-      id: 'copy',
-      label: 'Copy',
-      shortcut: '\u2318C',
-      action: () => {
-        try {
-          const text = table.copyToClipboard()
-          navigator.clipboard?.writeText(text)
-        } catch {
-          // Clipboard access can be unavailable in some browsers or test environments.
-        }
-      },
-    },
-    {
-      id: 'cut',
-      label: 'Cut',
-      shortcut: '\u2318X',
-      action: () => {
-        try {
-          const text = table.cutCells()
-          navigator.clipboard?.writeText(text)
-        } catch {
-          // Clipboard access can be unavailable in some browsers or test environments.
-        }
-      },
-    },
-    {
-      id: 'paste',
-      label: 'Paste',
-      shortcut: '\u2318V',
-      action: () => {
-        navigator.clipboard
-          ?.readText()
-          .then((text) => {
-            const editing = table.getState().editing
-            if (editing?.activeCell) {
-              table.pasteFromClipboard(text, editing.activeCell.rowId, editing.activeCell.columnId)
-            }
-          })
-          .catch(() => {})
-      },
-    },
-    { id: 'sep1', label: '', separator: true },
-    {
-      id: 'sort',
-      label: 'Sort',
-      children: [
-        {
-          id: 'sort-asc',
-          label: 'Sort Ascending',
-          action: () => {
-            resolveSortColumn()?.toggleSorting(false)
-          },
-        },
-        {
-          id: 'sort-desc',
-          label: 'Sort Descending',
-          action: () => {
-            resolveSortColumn()?.toggleSorting(true)
-          },
-        },
-        {
-          id: 'sort-clear',
-          label: 'Clear Sort',
-          action: () => {
-            table.resetSorting(true)
-          },
-        },
-      ],
-    },
-    { id: 'sep2', label: '', separator: true },
-    {
-      id: 'export',
-      label: 'Export',
-      children: [
-        {
-          id: 'export-csv',
-          label: 'Export as CSV',
-          action: () => {
-            const csv = table.exportData({ format: 'csv', allRows: true })
-            const blob = new Blob([csv], { type: 'text/csv' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = 'table-export.csv'
-            a.click()
-            URL.revokeObjectURL(url)
-          },
-        },
-        {
-          id: 'export-json',
-          label: 'Export as JSON',
-          action: () => {
-            const json = table.exportData({ format: 'json', allRows: true })
-            const blob = new Blob([json], { type: 'application/json' })
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = 'table-export.json'
-            a.click()
-            URL.revokeObjectURL(url)
-          },
-        },
-      ],
-    },
-  ]
-
-  const items = customItems
-    ? [...defaultItems, { id: 'sep-custom', label: '', separator: true }, ...customItems]
-    : defaultItems
+  const defaults = getTableCommands(table, targetColumnId)
+  const items =
+    typeof customItems === 'function'
+      ? customItems(defaults)
+      : customItems?.length
+        ? [
+            ...defaults,
+            ...(defaults.length ? [{ id: 'sep-custom', label: '', separator: true }] : []),
+            ...customItems,
+          ]
+        : defaults
+  if (!items.length) return null
 
   return (
     <>
@@ -223,7 +121,7 @@ export function ContextMenu<TData extends RowData>({
         ref={menuRef}
         className="yable-ctx-menu yable-ctx-menu--animated"
         role="menu"
-        aria-label="Context menu"
+        aria-label={table.options.locale?.contextMenuLabel ?? 'Context menu'}
         style={{
           position: 'fixed',
           left: x,
@@ -234,7 +132,7 @@ export function ContextMenu<TData extends RowData>({
         onClick={(e) => e.stopPropagation()}
       >
         {items.map((item) => (
-          <ContextMenuItem key={item.id} item={item} onClose={onClose} />
+          <ContextMenuItem key={item.id} item={item} onClose={close} />
         ))}
       </div>
     </>

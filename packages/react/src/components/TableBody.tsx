@@ -1,7 +1,7 @@
 // @zvndev/yable-react — Table Body Component
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Column, RowData, Table, Row } from '@zvndev/yable-core'
+import type { Column, RowData, Table, Row, TableState } from '@zvndev/yable-core'
 import {
   getRowSpan,
   resolveRowSpans,
@@ -12,10 +12,10 @@ import { CellErrorBoundary } from './ErrorBoundary'
 import { MasterDetail } from './MasterDetail'
 import { useVirtualization } from '../hooks/useVirtualization'
 
-const EMPTY_PINNED_ROW_IDS: string[] = []
-
 interface TableBodyProps<TData extends RowData> {
   table: Table<TData>
+  columnStart?: number
+  columnEnd?: number
   clickableRows?: boolean
   colgroup?: React.ReactNode
   /** Stable mousedown handler for the fill handle, lifted from `useFillHandle`. */
@@ -37,6 +37,8 @@ interface TableBodyProps<TData extends RowData> {
 
 export function TableBody<TData extends RowData>({
   table,
+  columnStart = 0,
+  columnEnd,
   clickableRows,
   colgroup,
   onFillHandleMouseDown,
@@ -44,7 +46,11 @@ export function TableBody<TData extends RowData>({
 }: TableBodyProps<TData>) {
   const rowModel = table.getRowModel()
   const rows = rowModel.rows
-  const visibleColumns = table.getVisibleLeafColumns()
+  const allColumns = table.getVisibleLeafColumns()
+  const visibleColumns = useMemo(
+    () => (columnEnd === undefined ? allColumns : allColumns.slice(columnStart, columnEnd + 1)),
+    [allColumns, columnStart, columnEnd],
+  )
   // Summed pixel width of every visible column. In the row-virtualization
   // surface, both the header table and the nested body table are sized to this
   // exact px width (+ table-layout: fixed + the shared colgroup) so their
@@ -52,30 +58,18 @@ export function TableBody<TData extends RowData>({
   const totalColumnWidth = visibleColumns.reduce((sum, column) => sum + column.getSize(), 0)
   const activeCell = table.getState().editing.activeCell
   const focusedCell = table.getFocusedCell()
-  const rowPinning = table.getState().rowPinning
-  const pinnedTopRowIds = rowPinning.top ?? EMPTY_PINNED_ROW_IDS
-  const pinnedBottomRowIds = rowPinning.bottom ?? EMPTY_PINNED_ROW_IDS
-  const hasPinnedRows = pinnedTopRowIds.length > 0 || pinnedBottomRowIds.length > 0
-  const coreRowsById = table.getCoreRowModel().rowsById
-  const topRows = useMemo(
-    () => (hasPinnedRows ? getRowsById(pinnedTopRowIds, coreRowsById) : []),
-    [coreRowsById, hasPinnedRows, pinnedTopRowIds],
-  )
-  const centerRows = useMemo(
-    () => (hasPinnedRows ? getUnpinnedRows(rows, pinnedTopRowIds, pinnedBottomRowIds) : rows),
-    [hasPinnedRows, pinnedBottomRowIds, pinnedTopRowIds, rows],
-  )
-  const bottomRows = useMemo(
-    () => (hasPinnedRows ? getRowsById(pinnedBottomRowIds, coreRowsById) : []),
-    [coreRowsById, hasPinnedRows, pinnedBottomRowIds],
-  )
+  const { top: pinnedTop, bottom: pinnedBottom } = table.getState().rowPinning
+  const hasPinnedRows = !!(pinnedTop?.length || pinnedBottom?.length)
+  const topRows = table.getTopRows()
+  const centerRows = hasPinnedRows ? table.getCenterRows() : rows
+  const bottomRows = table.getBottomRows()
   const virtualizedRows = hasPinnedRows ? centerRows : rows
   const cellSelection = table.getState().cellSelection ?? {
     range: null,
     anchor: null,
     isDragging: false,
   }
-  const pendingValues = table.getState().editing.pendingValues ?? {}
+  const { editing, columnPinning, commits, formulas } = table.getState()
   const options = table.options
   const enableVirtualization = options.enableVirtualization ?? false
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -174,6 +168,7 @@ export function TableBody<TData extends RowData>({
   const { virtualRows, totalHeight } = useVirtualization({
     containerRef: scrollContainerRef,
     totalRows: virtualizedRows.length,
+    rowOrderKey: virtualizedRows,
     rowHeight: virtualRowHeight,
     overscan,
     estimateRowHeight,
@@ -221,12 +216,31 @@ export function TableBody<TData extends RowData>({
     }
   }, [table])
 
+  // A manual scroll may unmount the logical focus. Keep a single keyboard
+  // entry point in the mounted window without changing the selection.
+  const firstCenter = topRows.length + (virtualRows[0]?.index ?? 0)
+  const focusedRowMounted =
+    focusedCell &&
+    (!enableVirtualization ||
+      focusedCell.rowIndex < topRows.length ||
+      focusedCell.rowIndex >= topRows.length + centerRows.length ||
+      (focusedCell.rowIndex >= firstCenter &&
+        focusedCell.rowIndex < firstCenter + virtualRows.length))
+  const tabStop =
+    focusedCell &&
+    focusedRowMounted &&
+    focusedCell.columnIndex >= columnStart &&
+    focusedCell.columnIndex < columnStart + visibleColumns.length
+      ? focusedCell
+      : { rowIndex: topRows.length ? 0 : firstCenter, columnIndex: columnStart }
+
   const renderRow = (
     row: Row<TData>,
     rowIndex: number,
     pinnedPosition?: 'top' | 'bottom',
     rowSpanMap?: RowSpanMap,
     rowSpanRowIndex = rowIndex,
+    virtualHeight?: number,
   ) => (
     <MemoizedTableRow
       key={row.id}
@@ -235,15 +249,22 @@ export function TableBody<TData extends RowData>({
       rowIndex={rowIndex}
       rowSpanRowIndex={rowSpanRowIndex}
       rowSpanMap={rowSpanMap}
+      visibleRowSpanIndexes={virtualHeight === undefined ? undefined : visibleVirtualRowIndexes}
+      virtualStyle={virtualHeight === undefined ? undefined : { height: virtualHeight }}
       visibleColumns={visibleColumns}
+      columnStart={columnStart}
+      columnSizing={columnSizing}
+      columnPinning={columnPinning}
+      formulas={formulas}
+      commits={commits.cells[row.id]}
       isSelected={row.getIsSelected()}
       isExpanded={row.getIsExpanded()}
       isRowEditing={table.isRowEditing(row.id)}
       activeColumnId={activeCell?.rowId === row.id ? activeCell.columnId : undefined}
       focusedColumnIndex={focusedCell?.rowIndex === rowIndex ? focusedCell.columnIndex : null}
-      hasFocusedCell={focusedCell !== null}
+      tabColumnIndex={tabStop.rowIndex === rowIndex ? tabStop.columnIndex : null}
       cellSelectionKey={cellSelectionKey}
-      pendingValuesKey={getPendingValuesKey(pendingValues[row.id])}
+      pendingValues={editing.pendingValues?.[row.id]}
       clickable={clickableRows}
       pinnedPosition={pinnedPosition}
       onFillHandleMouseDown={onFillHandleMouseDown}
@@ -280,13 +301,8 @@ export function TableBody<TData extends RowData>({
   // Virtualized rendering
   const hasPretextData = !!(virtualPretext.heights && virtualPretext.prefixSums)
   const fixedRowHeight = typeof rowHeight === 'number' && !hasPretextData ? rowHeight : undefined
-  const containerHeight =
-    options.virtualViewportHeight ??
-    (hasPretextData
-      ? Math.min(totalHeight, 800) // Pretext: use real total, cap at 800px viewport
-      : fixedRowHeight
-        ? Math.min(totalHeight, fixedRowHeight * 20) // Default visible area ~20 rows
-        : 600) // Fallback for variable heights
+  const viewportLimit = hasPretextData ? 800 : fixedRowHeight ? fixedRowHeight * 20 : 600
+  const containerHeight = options.virtualViewportHeight ?? Math.min(totalHeight, viewportLimit)
 
   // The mounted window is offset as one block. Rows stay real table rows so
   // the shared colgroup governs cell widths — per-row absolute positioning
@@ -297,30 +313,13 @@ export function TableBody<TData extends RowData>({
     const row = virtualizedRows[vRow.index]
     if (!row) return null
     const visualRowIndex = hasPinnedRows ? topRows.length + vRow.index : vRow.index
-    return (
-      <MemoizedTableRow
-        key={row.id}
-        row={row}
-        table={table}
-        rowIndex={visualRowIndex}
-        rowSpanRowIndex={vRow.index}
-        rowSpanMap={centerRowSpanMap ?? fullRowSpanMap}
-        visibleRowSpanIndexes={visibleVirtualRowIndexes}
-        visibleColumns={visibleColumns}
-        isSelected={row.getIsSelected()}
-        isExpanded={row.getIsExpanded()}
-        isRowEditing={table.isRowEditing(row.id)}
-        activeColumnId={activeCell?.rowId === row.id ? activeCell.columnId : undefined}
-        focusedColumnIndex={
-          focusedCell?.rowIndex === visualRowIndex ? focusedCell.columnIndex : null
-        }
-        hasFocusedCell={focusedCell !== null}
-        cellSelectionKey={cellSelectionKey}
-        pendingValuesKey={getPendingValuesKey(pendingValues[row.id])}
-        clickable={clickableRows}
-        onFillHandleMouseDown={onFillHandleMouseDown}
-        virtualStyle={{ height: vRow.size }}
-      />
+    return renderRow(
+      row,
+      visualRowIndex,
+      undefined,
+      centerRowSpanMap ?? fullRowSpanMap,
+      vRow.index,
+      vRow.size,
     )
   })
 
@@ -334,10 +333,15 @@ export function TableBody<TData extends RowData>({
     return (
       <div
         ref={scrollContainerRef}
+        tabIndex={options.enableKeyboardNavigation === false ? undefined : -1}
         className="yable-virtual-scroll-container"
         style={{
           overflow: 'auto',
-          height: containerHeight,
+          // Let short tables size to their header, filters, pinned rows and footer.
+          height:
+            options.virtualViewportHeight ??
+            (totalHeight >= viewportLimit ? viewportLimit : undefined),
+          maxHeight: options.virtualViewportHeight ?? viewportLimit,
           position: 'relative',
           maxWidth: '100%',
         }}
@@ -385,6 +389,7 @@ export function TableBody<TData extends RowData>({
                 ),
               )}
           </tbody>
+          {virtualizationSurface.footer}
         </table>
       </div>
     )
@@ -398,6 +403,7 @@ export function TableBody<TData extends RowData>({
         <td style={{ height: 0, padding: 0, border: 'none' }} colSpan={visibleColumns.length}>
           <div
             ref={scrollContainerRef}
+            tabIndex={options.enableKeyboardNavigation === false ? undefined : -1}
             className="yable-virtual-scroll-container"
             style={{
               overflowY: 'auto',
@@ -463,9 +469,14 @@ interface TableRowProps<TData extends RowData> {
   isRowEditing: boolean
   activeColumnId?: string
   focusedColumnIndex: number | null
-  hasFocusedCell: boolean
+  tabColumnIndex: number | null
   cellSelectionKey: string
-  pendingValuesKey: string
+  columnStart: number
+  columnSizing: TableState['columnSizing']
+  columnPinning: TableState['columnPinning']
+  formulas: TableState['formulas']
+  commits?: TableState['commits']['cells'][string]
+  pendingValues?: Record<string, unknown>
   clickable?: boolean
   pinnedPosition?: 'top' | 'bottom'
   virtualStyle?: React.CSSProperties
@@ -485,9 +496,9 @@ function TableRowInner<TData extends RowData>({
   isRowEditing,
   activeColumnId,
   focusedColumnIndex,
-  hasFocusedCell,
+  tabColumnIndex,
   cellSelectionKey: _cellSelectionKey,
-  pendingValuesKey: _pendingValuesKey,
+  columnStart,
   clickable,
   pinnedPosition,
   virtualStyle,
@@ -576,7 +587,8 @@ function TableRowInner<TData extends RowData>({
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
       >
-        {visibleCells.map((cell, columnIndex) => {
+        {visibleCells.map((cell, windowIndex) => {
+          const columnIndex = columnStart + windowIndex
           const rowSpan = resolveRenderedRowSpan(
             rowSpanMap,
             rowSpanRowIndex,
@@ -586,7 +598,7 @@ function TableRowInner<TData extends RowData>({
           if (rowSpan === 0) return null
 
           const isFocused = focusedColumnIndex === columnIndex
-          const isTabStop = isFocused || (!hasFocusedCell && rowIndex === 0 && columnIndex === 0)
+          const isTabStop = tabColumnIndex === columnIndex
 
           return (
             <CellErrorBoundary
@@ -652,9 +664,12 @@ function areRowPropsEqual<TData extends RowData>(
   // Focus / edit state for this row
   if (prev.activeColumnId !== next.activeColumnId) return false
   if (prev.focusedColumnIndex !== next.focusedColumnIndex) return false
-  if (prev.hasFocusedCell !== next.hasFocusedCell) return false
+  if (prev.tabColumnIndex !== next.tabColumnIndex) return false
   if (prev.cellSelectionKey !== next.cellSelectionKey) return false
-  if (prev.pendingValuesKey !== next.pendingValuesKey) return false
+  if (prev.pendingValues !== next.pendingValues || prev.commits !== next.commits) return false
+  if (prev.formulas !== next.formulas || prev.columnStart !== next.columnStart) return false
+  if (prev.columnSizing !== next.columnSizing || prev.columnPinning !== next.columnPinning)
+    return false
 
   // Virtual positioning
   if (prev.virtualStyle !== next.virtualStyle) {
@@ -727,32 +742,6 @@ function getMountedRowSpan(rowIndex: number, span: number, visibleRowIndexes: Se
   }
 
   return mountedSpan
-}
-
-function getRowsById<TData extends RowData>(
-  rowIds: string[],
-  rowsById: Record<string, Row<TData>>,
-): Row<TData>[] {
-  return rowIds
-    .map((id) => rowsById[id])
-    .filter((row: Row<TData> | undefined): row is Row<TData> => row !== undefined)
-}
-
-function getUnpinnedRows<TData extends RowData>(
-  rows: Row<TData>[],
-  pinnedTopRowIds: string[],
-  pinnedBottomRowIds: string[],
-): Row<TData>[] {
-  const pinned = new Set([...pinnedTopRowIds, ...pinnedBottomRowIds])
-  return rows.filter((row) => !pinned.has(row.id))
-}
-
-function getPendingValuesKey(values: Record<string, unknown> | undefined): string {
-  if (!values) return ''
-  return Object.keys(values)
-    .sort()
-    .map((key) => `${key}:${String(values[key])}`)
-    .join('|')
 }
 
 function isInteractiveClickTarget(target: EventTarget | null): boolean {

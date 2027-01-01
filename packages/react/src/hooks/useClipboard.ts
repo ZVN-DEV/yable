@@ -1,7 +1,8 @@
 // @zvndev/yable-react — useClipboard hook
 // Attaches copy/cut/paste keyboard listeners to the table container.
 
-import { useEffect, useCallback } from 'react'
+import { useEffect } from 'react'
+import { prepareClipboardCut, prepareClipboardPaste } from '@zvndev/yable-core'
 import type { RowData, Table, ClipboardOptions } from '@zvndev/yable-core'
 
 export interface UseClipboardOptions extends ClipboardOptions {
@@ -27,128 +28,74 @@ export function useClipboard<TData extends RowData>(
 ): void {
   const { enabled = true, containerRef, onCopy, onCut, onPaste, ...clipboardOptions } = options
 
-  const handleCopy = useCallback(
-    (e: ClipboardEvent) => {
-      // Don't intercept if user is in a form field
-      if (isEditableTarget(e.target as HTMLElement)) return
-
-      e.preventDefault()
-      const text = table.copyToClipboard(clipboardOptions)
-
-      if (e.clipboardData) {
-        e.clipboardData.setData('text/plain', text)
-      }
-
-      onCopy?.(text)
-    },
-    [table, clipboardOptions, onCopy],
-  )
-
-  const handleCut = useCallback(
-    (e: ClipboardEvent) => {
-      if (isEditableTarget(e.target as HTMLElement)) return
-
-      e.preventDefault()
-      const text = table.cutCells(clipboardOptions)
-
-      if (e.clipboardData) {
-        e.clipboardData.setData('text/plain', text)
-      }
-
-      onCut?.(text)
-    },
-    [table, clipboardOptions, onCut],
-  )
-
-  const handlePaste = useCallback(
-    (e: ClipboardEvent) => {
-      if (isEditableTarget(e.target as HTMLElement)) return
-
-      e.preventDefault()
-      const text = e.clipboardData?.getData('text/plain') ?? ''
-
-      if (!text) return
-
-      // Determine target cell for paste (use active editing cell or first selected row + first column)
-      const state = table.getState()
-      let targetRowId: string | undefined
-      let targetColumnId: string | undefined
-
-      if (state.editing?.activeCell) {
-        targetRowId = state.editing.activeCell.rowId
-        targetColumnId = state.editing.activeCell.columnId
-      } else {
-        const selectedRange = table.getCellSelectionRange()
-        const rows = table.getRowModel().rows
-        const columns = table.getVisibleLeafColumns()
-
-        if (selectedRange) {
-          const startRowIndex = Math.min(selectedRange.start.rowIndex, selectedRange.end.rowIndex)
-          const startColumnIndex = Math.min(
-            selectedRange.start.columnIndex,
-            selectedRange.end.columnIndex,
-          )
-
-          targetRowId = rows[startRowIndex]?.id
-          targetColumnId = columns[startColumnIndex]?.id
-        } else {
-          // Use first selected row
-          const selectedRowIds = Object.keys(state.rowSelection || {}).filter(
-            (id) => state.rowSelection[id],
-          )
-          if (selectedRowIds.length > 0) {
-            targetRowId = selectedRowIds[0]
-          } else if (rows.length > 0) {
-            // Use first visible row
-            targetRowId = rows[0]!.id
-          }
-
-          if (columns.length > 0) {
-            // Use first visible column
-            targetColumnId = columns[0]!.id
-          }
-        }
-      }
-
-      if (targetRowId && targetColumnId) {
-        table.pasteFromClipboard(text, targetRowId, targetColumnId, clipboardOptions)
-        onPaste?.(text)
-      }
-    },
-    [table, clipboardOptions, onPaste],
-  )
-
   useEffect(() => {
-    if (!enabled) return
+    const container = containerRef?.current
+    if (!enabled || !container) return
 
-    const container = containerRef?.current ?? document
+    function handle(event: ClipboardEvent) {
+      if (
+        !container ||
+        !container.isConnected ||
+        containerRef?.current !== container ||
+        event.defaultPrevented ||
+        !event.clipboardData ||
+        table.options.enableClipboard === false
+      )
+        return
+      const target = event.target as HTMLElement | null
+      const doc = container.ownerDocument
+      if (
+        !target ||
+        !container.contains(doc.activeElement) ||
+        !container.contains(target) ||
+        target.isContentEditable ||
+        target.closest('input, textarea, select, button, a, [contenteditable="true"]')
+      )
+        return
+      const selection = doc.getSelection()
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        (!container.contains(selection.anchorNode) || !container.contains(selection.focusNode))
+      )
+        return
 
-    container.addEventListener('copy', handleCopy as EventListener)
-    container.addEventListener('cut', handleCut as EventListener)
-    container.addEventListener('paste', handlePaste as EventListener)
+      if (event.type === 'paste') {
+        const text = event.clipboardData.getData('text/plain')
+        if (!text) return
+        const paste = prepareClipboardPaste(table, clipboardOptions)
+        if (!paste) return
+        event.preventDefault()
+        paste(text)
+        onPaste?.(text)
+        return
+      }
 
-    return () => {
-      container.removeEventListener('copy', handleCopy as EventListener)
-      container.removeEventListener('cut', handleCut as EventListener)
-      container.removeEventListener('paste', handlePaste as EventListener)
+      if (event.type === 'cut' && table.options.enableCellEditing === false) return
+      const cut = event.type === 'cut' ? prepareClipboardCut(table, clipboardOptions) : undefined
+      const text = cut?.text ?? table.copyToClipboard(clipboardOptions)
+      if (!text) return
+      try {
+        event.clipboardData.setData('text/plain', text)
+      } catch {
+        return
+      }
+      event.preventDefault()
+      if (cut) {
+        cut.commit()
+        onCut?.(text)
+      } else {
+        onCopy?.(text)
+      }
     }
-  }, [enabled, containerRef, handleCopy, handleCut, handlePaste])
-}
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Returns true if the event target is an editable form element (input, textarea,
- * contenteditable), meaning we should NOT intercept clipboard events.
- */
-function isEditableTarget(el: HTMLElement | null): boolean {
-  if (!el) return false
-  const tagName = el.tagName?.toLowerCase()
-  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
-    return true
-  }
-  if (el.isContentEditable) return true
-  return false
+    container.addEventListener('copy', handle)
+    container.addEventListener('cut', handle)
+    container.addEventListener('paste', handle)
+    return () => {
+      container.removeEventListener('copy', handle)
+      container.removeEventListener('cut', handle)
+      container.removeEventListener('paste', handle)
+    }
+  }, [enabled, containerRef, table, clipboardOptions, onCopy, onCut, onPaste])
 }

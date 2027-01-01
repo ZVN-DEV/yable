@@ -1,6 +1,7 @@
 // @zvndev/yable-vanilla — createTableDOM factory
 
 import {
+  createInitialTableState,
   createTable,
   functionalUpdate,
   type RowData,
@@ -80,43 +81,8 @@ export function createTableDOM<TData extends RowData>(
     ...coreOptions
   } = tableOpts
 
-  // Internal state
-  let state: TableState = {
-    sorting: [],
-    columnFilters: [],
-    globalFilter: '',
-    pagination: { pageIndex: 0, pageSize: 10 },
-    rowSelection: {},
-    columnVisibility: {},
-    columnOrder: [],
-    columnPinning: { left: [], right: [] },
-    columnSizing: {},
-    columnSizingInfo: {
-      startOffset: null,
-      startSize: null,
-      deltaOffset: null,
-      deltaPercentage: null,
-      isResizingColumn: false,
-      columnSizingStart: [],
-    },
-    expanded: {},
-    rowPinning: { top: [], bottom: [] },
-    grouping: [],
-    editing: { activeCell: undefined, pendingValues: {} },
-    commits: { cells: {}, nextOpId: 1 },
-    keyboardNavigation: { focusedCell: null },
-    undoRedo: { undoStack: [], redoStack: [], maxSize: 50 },
-    fillHandle: { isDragging: false },
-    formulas: { enabled: false, formulas: {}, computedValues: {}, errors: {} },
-    rowDrag: { draggingRowId: null, overRowId: null, dropPosition: null },
-    pivot: {
-      enabled: false,
-      config: { rowFields: [], columnFields: [], valueFields: [] },
-      expandedRowGroups: {},
-      expandedColumnGroups: {},
-    },
-    ...initialState,
-  }
+  let state = createInitialTableState(initialState)
+  let destroyed = false
 
   // Display options (mutable for updates)
   let displayOpts = {
@@ -139,29 +105,30 @@ export function createTableDOM<TData extends RowData>(
   // Create core table
   const coreTable = createTable<TData>({
     ...coreOptions,
+    initialState,
     state,
     onStateChange: (updater: Updater<TableState>) => {
+      if (destroyed) return
       state = functionalUpdate(updater, state)
       render()
     },
   } as TableOptions<TData>)
 
-  let cleanupEvents: (() => void) | null = null
-
   function render() {
-    // Update state on the core instance
-    coreTable.setOptions((prev) => ({
-      ...prev,
-      ...coreOptions,
-      state,
-      onStateChange: (updater: Updater<TableState>) => {
-        state = functionalUpdate(updater, state)
-        render()
-      },
-    }))
+    if (destroyed) return
+    coreTable.setOptions((prev) => ({ ...prev, ...coreOptions, state }))
 
-    // Clean up old event listeners
-    cleanupEvents?.()
+    // A change event precedes blur. Preserve the editor until blur commits it.
+    const active = state.editing.activeCell
+    const focused = events.focusedEditor
+    if (
+      active &&
+      focused &&
+      element.contains(focused) &&
+      focused.dataset.yableInput === active.columnId &&
+      focused.dataset.yableInputRow === active.rowId
+    )
+      return
 
     // Generate HTML
     let html = renderTable(coreTable, displayOpts)
@@ -171,11 +138,9 @@ export function createTableDOM<TData extends RowData>(
     }
 
     element.innerHTML = html
-
-    // Re-attach event delegation
-    cleanupEvents = attachEventDelegation(element, coreTable, handlers, render)
   }
 
+  const events = attachEventDelegation(element, coreTable, handlers)
   // Initial render
   render()
 
@@ -185,15 +150,8 @@ export function createTableDOM<TData extends RowData>(
     render,
 
     setData(data: TData[]) {
-      coreTable.setOptions((prev) => ({
-        ...prev,
-        data,
-        state,
-        onStateChange: (updater: Updater<TableState>) => {
-          state = functionalUpdate(updater, state)
-          render()
-        },
-      }))
+      if (destroyed) return
+      coreOptions.data = data
       render()
     },
 
@@ -202,6 +160,7 @@ export function createTableDOM<TData extends RowData>(
     },
 
     setOptions(opts) {
+      if (destroyed) return
       const rest: Partial<CreateTableDOMOptions<TData>> = { ...opts }
       delete rest.element
       delete rest.initialState
@@ -253,7 +212,7 @@ export function createTableDOM<TData extends RowData>(
     },
 
     on(event: string, handler: VanillaEventHandler) {
-      handlers[event] = handler
+      if (!destroyed) handlers[event] = handler
     },
 
     off(event: string) {
@@ -261,7 +220,11 @@ export function createTableDOM<TData extends RowData>(
     },
 
     destroy() {
-      cleanupEvents?.()
+      if (destroyed) return
+      destroyed = true
+      events.destroy()
+      coreTable.events.removeAllListeners()
+      for (const event of Object.keys(handlers)) delete handlers[event]
       element.innerHTML = ''
     },
   }

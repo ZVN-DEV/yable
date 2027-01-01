@@ -1,8 +1,10 @@
 // @zvndev/yable-react — useTable hook
 
-import { useState, useRef, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import {
   createTable,
+  createInitialTableState,
+  resolveTableOptions,
   functionalUpdate,
   type RowData,
   type TableOptions,
@@ -13,6 +15,7 @@ import {
   type SortingState,
 } from '@zvndev/yable-core'
 import { useYableDefaults } from './YableProvider'
+import { persistenceBaseline } from './hooks/useTablePersistence'
 import { applyYableConfigToColumns, getYableDefaultColumnDef, resolveYableProfile } from './config'
 import type { YableConfig, YableTableProfile } from './config'
 
@@ -21,21 +24,6 @@ export type UseTableOptions<TData extends RowData> = TableOptions<TData> & {
   config?: YableConfig<TData>
   /** Named profile from `YableProvider config`; overrides provider `tableProfile`. */
   configProfile?: string
-}
-
-/**
- * Shallow-compare two objects. Returns true if all own keys are strictly equal.
- */
-function shallowEqual<T extends Record<string, unknown>>(a: T, b: T): boolean {
-  if (a === b) return true
-  const keysA = Object.keys(a)
-  const keysB = Object.keys(b)
-  if (keysA.length !== keysB.length) return false
-  for (const key of keysA) {
-    if (!Object.prototype.hasOwnProperty.call(b, key)) return false
-    if ((a as any)[key] !== (b as any)[key]) return false
-  }
-  return true
 }
 
 /** Structural equality for a `SortingState` (order-sensitive). */
@@ -61,169 +49,111 @@ function sortingStateEqual(a: SortingState, b: SortingState): boolean {
  * implementation. Consumers may pass their own `onStateChange` to control
  * state externally.
  *
- * Gotcha: `options.onStateChange` is captured via a latest-ref, so a fresh
+ * The instance keeps the latest `options.onStateChange`, so a fresh
  * function identity from the parent is always invoked — even if every other
  * option key is shallow-equal to the previous render.
  */
 export function useTable<TData extends RowData>(options: UseTableOptions<TData>): Table<TData> {
-  // Merge provider-level defaultColumnDef under the table's own defaultColumnDef.
-  // Table-level values always take precedence over provider defaults.
-  const providerDefaults = useYableDefaults()
-  const optionsWithDefaults = useMemo(() => {
-    const profile = resolveYableProfile(
-      options.config ?? providerDefaults.config,
-      options.configProfile ?? providerDefaults.tableProfile,
-    ) as YableTableProfile<TData>
-    const profileDefaultColumnDef = getYableDefaultColumnDef(profile)
-    const configuredColumns = applyYableConfigToColumns(options.columns, profile)
-    const defaultColumnDef = {
-      ...profileDefaultColumnDef,
-      ...providerDefaults.defaultColumnDef,
+  const provider = useYableDefaults()
+  const config = options.config ?? provider.config
+  const name = options.configProfile ?? provider.tableProfile
+  const profile = useMemo(
+    () => (config ? (resolveYableProfile(config, name) as YableTableProfile<TData>) : undefined),
+    [config, name],
+  )
+  // A fresh options object is normal for a React hook. Only rebuild column
+  // definitions when their own inputs change, not on every focus or edit.
+  const columns = useMemo(
+    () => applyYableConfigToColumns(options.columns, profile),
+    [options.columns, profile],
+  )
+  const defaultColumnDef = useMemo(() => {
+    const defaults = {
+      ...getYableDefaultColumnDef(profile),
+      ...provider.defaultColumnDef,
       ...options.defaultColumnDef,
     }
-
-    return {
-      ...options,
-      columns: configuredColumns,
-      rowClassName: options.rowClassName ?? profile.rows?.className,
-      rowStyle: options.rowStyle ?? profile.rows?.style,
-      defaultColumnDef: Object.keys(defaultColumnDef).length > 0 ? defaultColumnDef : undefined,
-    }
-  }, [
-    options,
-    providerDefaults.config,
-    providerDefaults.defaultColumnDef,
-    providerDefaults.tableProfile,
-  ])
-
-  // Internal state — only used if consumer doesn't provide controlled state
-  const [state, setState] = useState<TableState>(() => ({
-    sorting: [],
-    columnFilters: [],
-    globalFilter: '',
-    pagination: { pageIndex: 0, pageSize: 10 },
-    rowSelection: {},
-    columnVisibility: {},
-    columnOrder: [],
-    columnPinning: { left: [], right: [] },
-    columnSizing: {},
-    columnSizingInfo: {
-      startOffset: null,
-      startSize: null,
-      deltaOffset: null,
-      deltaPercentage: null,
-      isResizingColumn: false,
-      columnSizingStart: [],
-    },
-    expanded: {},
-    rowPinning: { top: [], bottom: [] },
-    grouping: [],
-    editing: { activeCell: undefined, pendingValues: {} },
-    commits: { cells: {}, nextOpId: 1 },
-    keyboardNavigation: { focusedCell: null },
-    undoRedo: { undoStack: [], redoStack: [], maxSize: 50 },
-    fillHandle: { isDragging: false },
-    formulas: { enabled: false, formulas: {}, computedValues: {}, errors: {} },
-    rowDrag: { draggingRowId: null, overRowId: null, dropPosition: null },
-    pivot: {
-      enabled: false,
-      config: { rowFields: [], columnFields: [], valueFields: [] },
-      expandedRowGroups: {},
-      expandedColumnGroups: {},
-    },
-    ...options.initialState,
-    ...options.state,
+    return Object.keys(defaults).length ? defaults : undefined
+  }, [profile, provider.defaultColumnDef, options.defaultColumnDef])
+  const baseline = persistenceBaseline(options.onStateChange)
+  const initialState = options.initialState ?? baseline
+  const [local, setLocal] = useState(() => ({
+    baseline,
+    state: createInitialTableState(initialState),
   }))
-
-  const stateRef = useRef(state)
-  stateRef.current = state
-
-  // Track previous options to avoid recomputing when consumer passes
-  // a structurally identical but referentially new options object
-  const prevOptionsRef = useRef(optionsWithDefaults)
-  const stableOptions = useMemo(() => {
-    if (shallowEqual(prevOptionsRef.current as any, optionsWithDefaults as any)) {
-      return prevOptionsRef.current
-    }
-    prevOptionsRef.current = optionsWithDefaults
-    return optionsWithDefaults
-  }, [optionsWithDefaults])
-
-  // Latest-ref for onStateChange so the wrapper always invokes the freshest
-  // callback identity, even when every other key in `options` is shallow-equal
-  // (which would otherwise leave `stableOptions` referentially identical and
-  // mask a new function identity from the parent).
-  const onStateChangeRef = useRef(options.onStateChange)
-  onStateChangeRef.current = options.onStateChange
-
-  const resolvedState = useMemo(
+  if (local.baseline !== baseline) {
+    setLocal({ baseline, state: createInitialTableState(initialState) })
+  }
+  const instance = useMemo(
     () => ({
-      ...state,
-      ...stableOptions.state,
+      table: null as Table<TData> | null,
+      baseline,
+      handler: undefined as TableOptions<TData>['onStateChange'],
+      active: true,
+      keys: [] as string[],
     }),
-    [state, stableOptions.state],
+    [baseline],
   )
 
-  const onStateChange = useCallback((updater: Updater<TableState>) => {
-    // Resolve the next state from the current one *before* applying, so event
-    // payloads are accurate even though React's setState is asynchronous
-    // (table.getState() would still read the stale state at emit time).
-    const table = tableRef.current
-    const previousState = table ? table.getState() : undefined
-    const nextState =
-      previousState !== undefined ? functionalUpdate(updater, previousState) : undefined
+  // Never share a newer scope's callback with a retiring table.
+  instance.handler = options.onStateChange
 
-    const latest = onStateChangeRef.current
-    if (latest) {
-      latest(updater)
-    } else {
-      setState((prev) => functionalUpdate(updater, prev))
-    }
-
-    if (table && previousState !== undefined && nextState !== undefined) {
-      // The 'state:change' event is part of the typed event map but nothing
-      // emitted it — subscribers (e.g. layout-persistence code) never fired.
+  const onStateChange = useCallback(
+    (updater: Updater<TableState>) => {
+      const table = instance.table
+      if (!table || !instance.active) return
+      const previousState = table.getState()
+      const nextState = functionalUpdate(updater, previousState)
+      // The coordinator may issue several dependent updates in one React batch.
+      // Make the next read see the exact snapshot we just scheduled. Do not
+      // mutate the consumer's object; controlled values win again on render.
+      table.options.state = nextState
+      if (instance.handler) instance.handler(updater)
+      else setLocal({ baseline: instance.baseline, state: nextState })
       table.events.emit('state:change', { state: nextState, previousState })
-
-      // 'sort:change' is likewise in the typed event map but the React binding
-      // never emitted it, leaving consumers' onSortChanged subscriptions dead.
-      // Emit only when the sorting slice actually changed.
       if (!sortingStateEqual(previousState.sorting, nextState.sorting)) {
         table.events.emit('sort:change', { sorting: nextState.sorting })
       }
-    }
-  }, [])
-
-  const resolvedOptions: TableOptions<TData> = useMemo(
-    () => ({
-      ...stableOptions,
-      state: resolvedState,
-      onStateChange,
-    }),
-    [stableOptions, resolvedState, onStateChange],
+    },
+    [instance],
   )
-
-  // Create or update the table instance
-  const tableRef = useRef<Table<TData> | null>(null)
-
-  if (!tableRef.current) {
-    tableRef.current = createTable(resolvedOptions)
-  } else {
-    tableRef.current.setOptions(
-      (prev) =>
-        ({
-          ...prev,
-          ...resolvedOptions,
-          state: resolvedState,
-          onStateChange,
-        }) as TableOptionsResolved<TData>,
-    )
+  const resolvedOptions: TableOptions<TData> = {
+    ...options,
+    columns,
+    defaultColumnDef,
+    rowClassName: options.rowClassName ?? profile?.rows?.className,
+    rowStyle: options.rowStyle ?? profile?.rows?.style,
+    initialState,
+    state: options.state ? { ...local.state, ...options.state } : local.state,
+    onStateChange,
+    onCommit: options.onCommit,
+    onEditCommit: options.onEditCommit,
   }
+  if (!instance.table) {
+    instance.table = createTable(resolvedOptions)
+  } else {
+    // Core merges option updates. Explicitly retire props that disappeared
+    // from React and then restore core defaults for omitted feature flags.
+    const removed = Object.fromEntries(
+      instance.keys.filter((key) => !(key in resolvedOptions)).map((key) => [key, undefined]),
+    )
+    instance.table.setOptions({
+      ...removed,
+      ...resolveTableOptions(resolvedOptions),
+    } as TableOptionsResolved<TData>)
+  }
+  instance.keys = Object.keys(resolvedOptions)
+  const table = instance.table
 
   useEffect(() => {
-    const table = tableRef.current
-    if (!table) return
+    instance.active = true
+    return () => {
+      instance.active = false
+      if (Object.keys(table.getState().commits.cells).length) table.dismissAllCommits()
+    }
+  }, [instance, table])
 
+  useEffect(() => {
     const unsubscribers = [
       options.onCellClick && table.events.on('cell:click', options.onCellClick),
       options.onCellDoubleClick && table.events.on('cell:dblclick', options.onCellDoubleClick),
@@ -240,6 +170,7 @@ export function useTable<TData extends RowData>(options: UseTableOptions<TData>)
       unsubscribers.forEach((unsubscribe) => unsubscribe())
     }
   }, [
+    table,
     options.onCellClick,
     options.onCellContextMenu,
     options.onCellDoubleClick,
@@ -250,14 +181,5 @@ export function useTable<TData extends RowData>(options: UseTableOptions<TData>)
     options.onRowDoubleClick,
   ])
 
-  // Clean up event listeners on unmount to prevent memory leaks in SPAs
-  useEffect(() => {
-    return () => {
-      if (tableRef.current) {
-        tableRef.current.events.removeAllListeners()
-      }
-    }
-  }, [])
-
-  return tableRef.current
+  return table
 }

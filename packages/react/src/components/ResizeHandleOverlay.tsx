@@ -51,6 +51,11 @@ export function ResizeHandleOverlay<TData extends RowData>({
   signature,
 }: ResizeHandleOverlayProps<TData>) {
   const layerRef = useRef<HTMLDivElement>(null)
+  // A handle without a measured header has no hit area. Omit it from server
+  // markup and expose it only when the layout pass can position it.
+  const [mounted, setMounted] = React.useState(false)
+  const abortResize = useRef<(() => void) | null>(null)
+  useEffect(() => () => abortResize.current?.(), [])
 
   const leafColumns = table.getVisibleLeafColumns()
   const leafHeaders = table.getHeaderGroups().at(-1)?.headers ?? []
@@ -70,18 +75,16 @@ export function ResizeHandleOverlay<TData extends RowData>({
     const layer = layerRef.current
     if (!layer) return
     const layerRect = layer.getBoundingClientRect()
+    const rects = new Map<string, DOMRect>()
+    // Read layout once per rendered header, before writing any handle styles.
+    // Match real IDs instead of interpolating arbitrary keys into a selector.
+    mainRef.current?.querySelectorAll<HTMLElement>('thead th[data-column-id]').forEach((th) => {
+      const id = th.dataset.columnId
+      if (id !== undefined && !rects.has(id)) rects.set(id, th.getBoundingClientRect())
+    })
     for (const node of Array.from(layer.children) as HTMLElement[]) {
-      const colId = node.dataset.columnId
-      if (!colId) continue
-      const th = mainRef.current?.querySelector<HTMLElement>(
-        `thead th[data-column-id="${CSS.escape(colId)}"]`,
-      )
-      if (!th) {
-        node.style.display = 'none'
-        continue
-      }
-      const r = th.getBoundingClientRect()
-      if (r.width === 0 && r.height === 0) {
+      const r = rects.get(node.dataset.columnId ?? '')
+      if (!r || (r.width === 0 && r.height === 0)) {
         node.style.display = 'none'
         continue
       }
@@ -97,8 +100,12 @@ export function ResizeHandleOverlay<TData extends RowData>({
   // Measure after every layout-affecting render (mount, resize-drag frame,
   // reorder, virtualization window change) before the browser paints.
   useLayoutEffect(() => {
+    if (!mounted) {
+      setMounted(true)
+      return
+    }
     reposition()
-  }, [reposition, signature])
+  }, [mounted, reposition, signature])
 
   useEffect(() => {
     const main = mainRef.current
@@ -130,15 +137,22 @@ export function ResizeHandleOverlay<TData extends RowData>({
       e.stopPropagation()
       const handler = header.getResizeHandler()
       if (!handler) return
-      ;(handler as (ev: unknown) => void)(e.nativeEvent)
+      abortResize.current?.()
+      const cancel = handler(e.nativeEvent)
+      const end = e.type === 'touchstart' ? 'touchend' : 'mouseup'
       // Stamp resize-end so the trailing click can't toggle sort on a th.
       const onEnd = () => {
         markResizeEnd(table)
-        document.removeEventListener('mouseup', onEnd, true)
-        document.removeEventListener('touchend', onEnd, true)
+        abortResize.current = null
+        document.removeEventListener(end, onEnd, true)
+        document.removeEventListener('touchcancel', onEnd, true)
       }
-      document.addEventListener('mouseup', onEnd, true)
-      document.addEventListener('touchend', onEnd, true)
+      abortResize.current = () => {
+        cancel?.()
+        onEnd()
+      }
+      document.addEventListener(end, onEnd, true)
+      if (end === 'touchend') document.addEventListener('touchcancel', onEnd, true)
     },
     [table],
   )
@@ -147,7 +161,7 @@ export function ResizeHandleOverlay<TData extends RowData>({
     e.stopPropagation()
   }, [])
 
-  if (handles.length === 0) return null
+  if (!mounted || handles.length === 0) return null
 
   return (
     <div className="yable-resize-overlay" aria-hidden="true" ref={layerRef}>

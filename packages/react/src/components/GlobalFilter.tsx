@@ -3,7 +3,6 @@
 
 import React, { useState, useCallback, useRef, useEffect } from 'react'
 import type { RowData, Table } from '@zvndev/yable-core'
-import { getDefaultLocale } from '@zvndev/yable-core'
 
 interface GlobalFilterProps<TData extends RowData> {
   table: Table<TData>
@@ -47,11 +46,8 @@ export function GlobalFilter<TData extends RowData>({
   debounce = 300,
   className,
 }: GlobalFilterProps<TData>) {
-  const locale = getDefaultLocale()
-  const resolvedPlaceholder = placeholder ?? locale.searchPlaceholder
-  const [value, setValue] = useState<string>(
-    (table.getState().globalFilter as string) ?? ''
-  )
+  const resolvedPlaceholder = placeholder ?? table.getLocaleString('searchPlaceholder')
+  const [value, setValue] = useState<string>((table.getState().globalFilter as string) ?? '')
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -69,7 +65,7 @@ export function GlobalFilter<TData extends RowData>({
         table.setGlobalFilter(newValue)
       }
     },
-    [table, debounce]
+    [table, debounce],
   )
 
   const handleClear = useCallback(() => {
@@ -81,31 +77,32 @@ export function GlobalFilter<TData extends RowData>({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape' && value) {
+      if (
+        e.key === 'Escape' &&
+        value &&
+        !e.nativeEvent.isComposing &&
+        e.nativeEvent.keyCode !== 229
+      ) {
         e.preventDefault()
         handleClear()
       }
     },
-    [value, handleClear]
+    [value, handleClear],
   )
 
-  // Cleanup timer
+  // A pending search must not overwrite a restored view or another table.
+  const externalValue = table.getState().globalFilter ?? ''
   useEffect(() => {
+    setValue(externalValue)
     return () => clearTimeout(timerRef.current)
-  }, [])
-
-  // Sync external state changes
-  useEffect(() => {
-    const externalValue = (table.getState().globalFilter as string) ?? ''
-    if (externalValue !== value) {
-      setValue(externalValue)
-    }
-  }, [table.getState().globalFilter])
+  }, [table, externalValue])
 
   const hasValue = value.length > 0
 
   return (
-    <div className={`yable-global-filter${hasValue ? ' yable-global-filter--has-value' : ''}${className ? ` ${className}` : ''}`}>
+    <div
+      className={`yable-global-filter${hasValue ? ' yable-global-filter--has-value' : ''}${className ? ` ${className}` : ''}`}
+    >
       <SearchIcon />
       <input
         ref={inputRef}
@@ -115,7 +112,7 @@ export function GlobalFilter<TData extends RowData>({
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         placeholder={resolvedPlaceholder}
-        aria-label={locale.searchAriaLabel}
+        aria-label={table.getLocaleString('searchAriaLabel')}
         role="searchbox"
       />
       {hasValue && (
@@ -123,7 +120,7 @@ export function GlobalFilter<TData extends RowData>({
           type="button"
           className="yable-global-filter-clear"
           onClick={handleClear}
-          aria-label="Clear search"
+          aria-label={table.options.locale?.clearSearch ?? 'Clear search'}
           tabIndex={-1}
         >
           <ClearIcon />

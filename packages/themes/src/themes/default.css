@@ -71,8 +71,8 @@
 /* ── Default Dark Mode ───────────────────────────────────────────────────── */
 
 @media (prefers-color-scheme: dark) {
-  .yable-theme-default:not([data-yable-theme='light']),
-  .yable[data-theme='default']:not([data-yable-theme='light']) {
+  .yable-theme-default:not([data-yable-theme='light'], [data-yable-theme='light'] *),
+  .yable[data-theme='default']:not([data-yable-theme='light'], [data-yable-theme='light'] *) {
     --yable-bg: #0c0e14;
     --yable-bg-header: #111318;
     --yable-bg-footer: #111318;
@@ -99,29 +99,33 @@
   }
 }
 
-[data-yable-theme='dark'] .yable-theme-default,
-[data-yable-theme='dark'] .yable[data-theme='default'] {
-  --yable-bg: #0c0e14;
-  --yable-bg-header: #111318;
-  --yable-bg-footer: #111318;
-  --yable-bg-row-alt: rgba(255, 255, 255, 0.015);
-  --yable-bg-row-hover: rgba(255, 255, 255, 0.03);
-  --yable-bg-row-selected: rgba(59, 130, 246, 0.08);
+@scope ([data-yable-theme='dark']) to ([data-yable-theme='light']) {
+  :scope.yable-theme-default,
+  :scope.yable[data-theme='default'],
+  .yable-theme-default,
+  .yable[data-theme='default'] {
+    --yable-bg: #0c0e14;
+    --yable-bg-header: #111318;
+    --yable-bg-footer: #111318;
+    --yable-bg-row-alt: rgba(255, 255, 255, 0.015);
+    --yable-bg-row-hover: rgba(255, 255, 255, 0.03);
+    --yable-bg-row-selected: rgba(59, 130, 246, 0.08);
 
-  --yable-text-primary: #f1f5f9;
-  --yable-text-secondary: #94a3b8;
-  --yable-text-tertiary: #64748b;
-  --yable-text-header: #94a3b8;
+    --yable-text-primary: #f1f5f9;
+    --yable-text-secondary: #94a3b8;
+    --yable-text-tertiary: #64748b;
+    --yable-text-header: #94a3b8;
 
-  --yable-border-color: #1e293b;
-  --yable-border-color-strong: #334155;
+    --yable-border-color: #1e293b;
+    --yable-border-color-strong: #334155;
 
-  --yable-accent: #3b82f6;
-  --yable-accent-hover: #60a5fa;
-  --yable-accent-light: rgba(59, 130, 246, 0.12);
+    --yable-accent: #3b82f6;
+    --yable-accent-hover: #60a5fa;
+    --yable-accent-light: rgba(59, 130, 246, 0.12);
 
-  --yable-input-border: #334155;
-  --yable-input-border-hover: #475569;
-  --yable-checkbox-border: #475569;
-  --yable-checkbox-bg: #1e293b;
+    --yable-input-border: #334155;
+    --yable-input-border-hover: #475569;
+    --yable-checkbox-border: #475569;
+    --yable-checkbox-bg: #1e293b;
+  }
 }

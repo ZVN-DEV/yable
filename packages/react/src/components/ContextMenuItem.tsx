@@ -31,6 +31,18 @@ export function ContextMenuItem({ item, onClose }: ContextMenuItemProps) {
     return () => clearTimeout(timerRef.current)
   }, [])
 
+  const focusOnOpen = useRef(false)
+  const focusFirst = () =>
+    submenuRef.current
+      ?.querySelector<HTMLElement>(':scope > [role="menuitem"]:not([aria-disabled="true"])')
+      ?.focus()
+  useEffect(() => {
+    if (submenuOpen && focusOnOpen.current) {
+      focusOnOpen.current = false
+      focusFirst()
+    }
+  }, [submenuOpen])
+
   if (item.separator) {
     return <div className="yable-ctx-separator" role="separator" />
   }
@@ -49,27 +61,31 @@ export function ContextMenuItem({ item, onClose }: ContextMenuItemProps) {
 
   const handleClick = () => {
     if (item.disabled) return
-    if (hasChildren) return
+    if (hasChildren) {
+      clearTimeout(timerRef.current)
+      if (submenuOpen) focusFirst()
+      else {
+        focusOnOpen.current = true
+        setSubmenuOpen(true)
+      }
+      return
+    }
     item.action?.()
     onClose()
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && hasChildren)) {
       e.preventDefault()
+      e.stopPropagation()
       handleClick()
-    }
-    if (e.key === 'ArrowRight' && hasChildren) {
-      setSubmenuOpen(true)
-    }
-    if (e.key === 'ArrowLeft' && submenuOpen) {
-      setSubmenuOpen(false)
     }
   }
 
   const handleMouseEnter = () => {
     clearTimeout(timerRef.current)
-    if (hasChildren) {
+    if (hasChildren && !item.disabled) {
       timerRef.current = setTimeout(() => setSubmenuOpen(true), 150)
     }
   }
@@ -88,7 +104,10 @@ export function ContextMenuItem({ item, onClose }: ContextMenuItemProps) {
       aria-disabled={item.disabled}
       aria-haspopup={hasChildren ? 'menu' : undefined}
       aria-expanded={hasChildren ? submenuOpen : undefined}
-      onClick={handleClick}
+      onClick={(e) => {
+        e.stopPropagation()
+        handleClick()
+      }}
       onKeyDown={handleKeyDown}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -97,13 +116,17 @@ export function ContextMenuItem({ item, onClose }: ContextMenuItemProps) {
         {item.icon ?? null}
       </span>
       <span className="yable-ctx-item-label">{item.label}</span>
-      {item.shortcut && (
-        <kbd className="yable-ctx-item-shortcut">{item.shortcut}</kbd>
-      )}
+      {item.shortcut && <kbd className="yable-ctx-item-shortcut">{item.shortcut}</kbd>}
       {hasChildren && (
         <span className="yable-ctx-item-arrow" aria-hidden="true">
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-            <path d="M3.5 2L6.5 5L3.5 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M3.5 2L6.5 5L3.5 8"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </span>
       )}
@@ -113,6 +136,15 @@ export function ContextMenuItem({ item, onClose }: ContextMenuItemProps) {
           ref={submenuRef}
           className="yable-ctx-menu yable-ctx-submenu yable-ctx-menu--animated"
           role="menu"
+          aria-label={item.label}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'Escape') return
+            e.stopPropagation()
+            e.preventDefault()
+            clearTimeout(timerRef.current)
+            setSubmenuOpen(false)
+            itemRef.current?.focus()
+          }}
           onMouseEnter={() => clearTimeout(timerRef.current)}
           onMouseLeave={handleMouseLeave}
         >

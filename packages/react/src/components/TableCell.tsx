@@ -4,6 +4,7 @@ import React, { useCallback } from 'react'
 import { canCellEnterEditMode, type RowData, type Table, type Cell } from '@zvndev/yable-core'
 import { CellStatusBadge } from './CellStatusBadge'
 import { FillHandle } from './FillHandle'
+import { fillDown } from '../hooks/useFillHandle'
 import { renderCellContent } from './renderCellContent'
 
 interface TableCellProps<TData extends RowData> {
@@ -69,7 +70,7 @@ export function TableCell<TData extends RowData>({
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       // Group header rows aren't editable; the toggle button handles expansion.
-      if (cell.row.getIsGrouped()) return
+      if (cell.row.getIsGrouped() || isInteractiveClickTarget(e.target as HTMLElement)) return
       table.events.emit('cell:click', {
         cell,
         row: cell.row,
@@ -117,10 +118,15 @@ export function TableCell<TData extends RowData>({
     [table, cell],
   )
 
-  const handleFocus = useCallback(() => {
-    if (!keyboardNavigationEnabled) return
-    table.setFocusedCell({ rowIndex, columnIndex })
-  }, [columnIndex, keyboardNavigationEnabled, rowIndex, table])
+  const handleFocus = useCallback(
+    (event: React.FocusEvent<HTMLTableCellElement>) => {
+      if (!keyboardNavigationEnabled || event.target !== event.currentTarget) return
+      const focused = table.getFocusedCell()
+      if (focused?.rowIndex === rowIndex && focused.columnIndex === columnIndex) return
+      table.setFocusedCell({ rowIndex, columnIndex })
+    },
+    [columnIndex, keyboardNavigationEnabled, rowIndex, table],
+  )
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLTableCellElement>) => {
@@ -131,7 +137,6 @@ export function TableCell<TData extends RowData>({
       if (isInteractiveClickTarget(clickTarget)) return
 
       e.preventDefault()
-      table.setFocusedCell({ rowIndex, columnIndex })
       table.startCellRangeSelection({ rowIndex, columnIndex }, { extend: e.shiftKey })
       e.currentTarget.focus({ preventScroll: true })
     },
@@ -163,6 +168,7 @@ export function TableCell<TData extends RowData>({
   const showFillHandle =
     isFocused &&
     Boolean(table.options.enableFillHandle) &&
+    table.options.enableCellEditing !== false &&
     onFillHandleMouseDown != null &&
     !isGroupRow
 
@@ -200,6 +206,23 @@ export function TableCell<TData extends RowData>({
       role="gridcell"
       rowSpan={rowSpan}
       tabIndex={keyboardNavigationEnabled ? (isTabStop ? 0 : -1) : undefined}
+      aria-keyshortcuts={showFillHandle ? 'Control+D Meta+D' : undefined}
+      onKeyDown={
+        showFillHandle
+          ? (event) => {
+              if (
+                event.target !== event.currentTarget ||
+                event.defaultPrevented ||
+                event.altKey ||
+                event.shiftKey ||
+                !(event.ctrlKey || event.metaKey) ||
+                event.key.toLowerCase() !== 'd'
+              )
+                return
+              if (fillDown(table, rowIndex, columnIndex)) event.preventDefault()
+            }
+          : undefined
+      }
       onMouseDown={handleMouseDown}
       onMouseEnter={handleMouseEnter}
       onMouseUp={handleMouseUp}

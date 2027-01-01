@@ -1,5 +1,11 @@
 // @zvndev/yable-react — React adapter for YableTables
 
+declare module '@zvndev/yable-core' {
+  interface TableStyleExtensions {
+    react: import('react').CSSProperties
+  }
+}
+
 // Re-export core types consumers will need
 export type {
   RowData,
@@ -37,11 +43,17 @@ export type {
   SortDirection,
   SortingFn,
   FilterFn,
+  FilterExpression,
+  FilterGroup,
+  FilterCondition,
+  FilterOperator,
   AggregationFn,
   ColumnMeta,
   UndoRedoState,
   UndoAction,
   ClipboardOptions,
+  ExportScope,
+  ExportOptions,
   FillHandleState,
   FormulaState,
   RowDragState,
@@ -64,6 +76,9 @@ export {
   createColumnHelper,
   sortingFns,
   filterFns,
+  createExpressionFilter,
+  parseFilterExpression,
+  serializeFilterExpression,
   aggregationFns,
   functionalUpdate,
 } from '@zvndev/yable-core'
@@ -96,6 +111,25 @@ export type {
 export { useTable } from './useTable'
 export type { UseTableOptions } from './useTable'
 export { useServerTable } from './hooks/useServerTable'
+export { useServerGroups } from './hooks/useServerGroups'
+export { useSavedViews } from './hooks/useSavedViews'
+export type {
+  SavedView,
+  SavedViewState,
+  UseSavedViewsOptions,
+  UseSavedViewsReturn,
+} from './hooks/useSavedViews'
+export type {
+  ServerGroupPath,
+  ServerGroupQuery,
+  ServerGroupFetchArgs,
+  ServerGroupPage,
+  ServerGroupItem,
+  ServerGroupRow,
+  ServerGroupBranch,
+  UseServerGroupsOptions,
+  ServerGroupsController,
+} from './hooks/useServerGroups'
 export type {
   ServerTableController,
   ServerTableFetchArgs,
@@ -168,6 +202,15 @@ export { TableCell } from './components/TableCell'
 export { TableFooter } from './components/TableFooter'
 export { Pagination } from './components/Pagination'
 export { GlobalFilter } from './components/GlobalFilter'
+export { TableToolbar } from './components/TableToolbar'
+export type { TableToolbarProps, ToolbarCommand } from './components/TableToolbar'
+export { FilterBuilder } from './components/FilterBuilder'
+export type {
+  FilterBuilderProps,
+  FilterBuilderLabels,
+  FilterBuilderColumn,
+} from './components/FilterBuilder'
+export { getTableCommands } from './commands'
 export { FloatingFilter } from './components/FloatingFilter'
 export { SetFilter } from './components/SetFilter'
 export { SortIndicator } from './components/SortIndicator'

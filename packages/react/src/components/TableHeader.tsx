@@ -1,6 +1,6 @@
 // @zvndev/yable-react — Table Header Component
 
-import React, { useCallback, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   RowData,
@@ -61,6 +61,8 @@ export function TableHeader<TData extends RowData>({
   // Set on every reorder end; used to suppress the click-to-sort that fires
   // right after a pointer drag releases.
   const reorderEndRef = useRef(0)
+  const cancelDrag = useRef<(() => void) | null>(null)
+  useEffect(() => () => cancelDrag.current?.(), [])
 
   const [drag, setDrag] = useState<ColumnDragState | null>(null)
 
@@ -84,7 +86,7 @@ export function TableHeader<TData extends RowData>({
   const beginReorder = useCallback(
     (e: React.PointerEvent<HTMLDivElement>, columnId: string) => {
       // Left button / primary pointer only.
-      if (e.button !== 0) return
+      if (e.button !== 0 || e.isPrimary === false || cancelDrag.current) return
       const thead = theadRef.current
       if (!thead) return
 
@@ -95,8 +97,14 @@ export function TableHeader<TData extends RowData>({
       const layout: { id: string; left: number; width: number }[] = []
       let top = 0
       let height = 0
+      const headerCells = new Map(
+        Array.from(thead.querySelectorAll<HTMLElement>('th[data-column-id]'), (th) => [
+          th.dataset.columnId,
+          th,
+        ]),
+      )
       for (const c of visibleColumns) {
-        const th = thead.querySelector<HTMLElement>(`th[data-column-id="${CSS.escape(c.id)}"]`)
+        const th = headerCells.get(c.id)
         if (!th) return
         const r = th.getBoundingClientRect()
         layout.push({ id: c.id, left: r.left, width: r.width })
@@ -108,23 +116,22 @@ export function TableHeader<TData extends RowData>({
       const fromIndex = layout.findIndex((l) => l.id === columnId)
       if (fromIndex < 0) return
       const src = layout[fromIndex]!
+      const { pointerId, currentTarget } = e
+      const { userSelect, cursor } = document.body.style
 
       // Body cells slide in lockstep with the header. We drive them imperatively
       // (no per-frame React re-render of the virtualized body); TableCell never
       // sets transform/transition/opacity, so these are safe to add and clear.
       const bodyRoot = thead.closest('table')
+      const indexes = new Map(visibleColumns.map((column, index) => [column.id, index]))
       const applyBody = (d: ColumnDragState) => {
-        if (!bodyRoot) return
-        visibleColumns.forEach((col, i) => {
-          if (col.getIsPinned()) return // sticky cells can't be transformed
+        bodyRoot?.querySelectorAll<HTMLElement>('td[data-column-id]').forEach((td) => {
+          const i = indexes.get(td.dataset.columnId!)
+          if (i === undefined || visibleColumns[i]!.getIsPinned()) return
           const tx = transformAt(i, d)
-          bodyRoot
-            .querySelectorAll<HTMLElement>(`td[data-column-id="${CSS.escape(col.id)}"]`)
-            .forEach((td) => {
-              td.style.transition = REORDER_TRANSITION
-              td.style.opacity = i === d.fromIndex ? '0' : ''
-              td.style.transform = i !== d.fromIndex && tx ? `translateX(${tx}px)` : ''
-            })
+          td.style.transition = REORDER_TRANSITION
+          td.style.opacity = i === d.fromIndex ? '0' : ''
+          td.style.transform = i !== d.fromIndex && tx ? `translateX(${tx}px)` : ''
         })
       }
       const clearBody = () => {
@@ -155,6 +162,7 @@ export function TableHeader<TData extends RowData>({
       }
 
       const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return
         if (!started) {
           if (Math.abs(ev.clientX - startX) < 4 && Math.abs(ev.clientY - startY) < 4) return
           started = true
@@ -167,21 +175,29 @@ export function TableHeader<TData extends RowData>({
         applyBody(latest)
       }
 
-      const finish = () => {
+      const finish = (event?: PointerEvent) => {
+        if (event && event.pointerId !== pointerId) return
+        cancelDrag.current = null
+        currentTarget.removeEventListener('lostpointercapture', finish)
+        if (currentTarget.hasPointerCapture?.(pointerId))
+          currentTarget.releasePointerCapture(pointerId)
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', finish)
         window.removeEventListener('pointercancel', finish)
         if (started) {
-          commitReorder(latest)
+          if (event?.type === 'pointerup') commitReorder(latest)
           reorderEndRef.current = Date.now()
           table.setColumnDragActive(false)
-          document.body.style.userSelect = ''
-          document.body.style.cursor = ''
+          document.body.style.userSelect = userSelect
+          document.body.style.cursor = cursor
           clearBody()
         }
         setDrag(null)
       }
 
+      cancelDrag.current = finish
+      if (e.nativeEvent.isTrusted) currentTarget.setPointerCapture?.(pointerId)
+      currentTarget.addEventListener('lostpointercapture', finish)
       window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', finish)
       window.addEventListener('pointercancel', finish)
@@ -258,27 +274,23 @@ function FloatingFilterCell<TData extends RowData>({
 }: {
   column: ColumnType<TData, unknown>
 }) {
-  const style = useMemo((): React.CSSProperties => {
-    const next: React.CSSProperties = {
-      width: column.getSize(),
-      minWidth: column.columnDef.minSize,
-      maxWidth: column.columnDef.maxSize,
-      padding: 6,
-      verticalAlign: 'top',
-    }
+  const style: React.CSSProperties = {
+    width: column.getSize(),
+    minWidth: column.columnDef.minSize,
+    maxWidth: column.columnDef.maxSize,
+    padding: 6,
+    verticalAlign: 'top',
+  }
 
-    const pinned = column.getIsPinned()
-    if (pinned) {
-      next.position = 'sticky'
-      if (pinned === 'left') {
-        next.left = column.getStart('left')
-      } else {
-        next.right = column.getStart('right')
-      }
+  const pinned = column.getIsPinned()
+  if (pinned) {
+    style.position = 'sticky'
+    if (pinned === 'left') {
+      style.left = column.getStart('left')
+    } else {
+      style.right = column.getStart('right')
     }
-
-    return next
-  }, [column])
+  }
 
   return (
     <th className="yable-th yable-th--filter" role="columnheader" style={style}>
@@ -331,32 +343,28 @@ function HeaderCell<TData extends RowData>({
       : headerClassNameDef
   const thClassName = ['yable-th', userHeaderClassName].filter(Boolean).join(' ')
 
-  const style = useMemo((): React.CSSProperties => {
-    const s: React.CSSProperties = {
-      width: header.getSize(),
-      minWidth: column.columnDef.minSize,
-      maxWidth: column.columnDef.maxSize,
-    }
+  const style: React.CSSProperties = {
+    width: header.getSize(),
+    minWidth: column.columnDef.minSize,
+    maxWidth: column.columnDef.maxSize,
+  }
 
-    if (pinned) {
-      s.position = 'sticky'
-      if (pinned === 'left') {
-        s.left = header.getStart('left')
-      } else {
-        s.right = header.getStart('right')
-      }
+  if (pinned) {
+    style.position = 'sticky'
+    if (pinned === 'left') {
+      style.left = header.getStart('left')
+    } else {
+      style.right = header.getStart('right')
     }
+  }
 
-    // Live reorder animation. Pinned columns are excluded (they own `position`).
-    // The source slot is held open (styled via [data-drag-source]); its content
-    // rides in the floating ghost. Other columns slide to make room (the
-    // transition is applied via the [data-reordering] CSS rule).
-    if (!pinned && !isDragSource && dragTransform !== 0) {
-      s.transform = `translateX(${dragTransform}px)`
-    }
-
-    return s
-  }, [header, column, pinned, isDragSource, dragTransform])
+  // Live reorder animation. Pinned columns are excluded (they own `position`).
+  // The source slot is held open (styled via [data-drag-source]); its content
+  // rides in the floating ghost. Other columns slide to make room (the
+  // transition is applied via the [data-reordering] CSS rule).
+  if (!pinned && !isDragSource && dragTransform !== 0) {
+    style.transform = `translateX(${dragTransform}px)`
+  }
 
   const handleContentPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -425,9 +433,30 @@ function HeaderCell<TData extends RowData>({
     >
       <div
         className="yable-th-content"
+        style={canReorder && !pinned ? { touchAction: 'pan-y pinch-zoom' } : undefined}
         onPointerDown={canReorder && !pinned ? handleContentPointerDown : undefined}
       >
-        <span className={isTextHeader ? 'yable-th-label' : undefined}>{headerContent}</span>
+        {canSort && typeof headerContent === 'string' ? (
+          <button
+            type="button"
+            className="yable-th-label"
+            data-yable-sort=""
+            tabIndex={table.options.enableKeyboardNavigation === false ? 0 : -1}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: 0,
+              font: 'inherit',
+              color: 'inherit',
+              cursor: 'inherit',
+              textAlign: 'inherit',
+            }}
+          >
+            {headerContent}
+          </button>
+        ) : (
+          <span className={isTextHeader ? 'yable-th-label' : undefined}>{headerContent}</span>
+        )}
         {canSort && (
           <SortIndicator direction={sortDirection} index={sortIndex > 0 ? sortIndex : undefined} />
         )}

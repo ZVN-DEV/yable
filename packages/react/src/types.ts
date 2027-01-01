@@ -3,6 +3,7 @@
 import type { RowData, Table, Row, Cell, Header, Column } from '@zvndev/yable-core'
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react'
 import type { YableConfig } from './config'
+import type { ContextMenuItemDef } from './components/ContextMenuItem'
 
 export type AdaptiveTableLayoutMode = 'auto' | 'table' | 'cards'
 
@@ -145,6 +146,11 @@ export interface TableProps<TData extends RowData> extends Omit<
   direction?: 'ltr' | 'rtl'
   /** Enable status bar */
   statusBar?: boolean
+  /** Append commands, transform the defaults, or use the native menu with false. */
+  contextMenuItems?:
+    | false
+    | ContextMenuItemDef[]
+    | ((defaults: ContextMenuItemDef[]) => ContextMenuItemDef[])
   /** Status bar panels configuration */
   statusBarPanels?: StatusBarPanelConfig[]
   /** Enable sidebar */

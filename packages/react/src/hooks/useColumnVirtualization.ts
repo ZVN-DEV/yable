@@ -77,10 +77,10 @@ export function useColumnVirtualization<TData extends RowData>({
 
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
+    if (!enabled || !container) return
 
     setScrollState({
-      scrollLeft: container.scrollLeft,
+      scrollLeft: Math.abs(container.scrollLeft),
       containerWidth: container.clientWidth,
     })
 
@@ -92,7 +92,7 @@ export function useColumnVirtualization<TData extends RowData>({
         const el = containerRef.current
         if (!el) return
         setScrollState({
-          scrollLeft: el.scrollLeft,
+          scrollLeft: Math.abs(el.scrollLeft),
           containerWidth: el.clientWidth,
         })
       })
@@ -107,11 +107,11 @@ export function useColumnVirtualization<TData extends RowData>({
         if (!el) return
         setScrollState((prev) => {
           const nextWidth = el.clientWidth
-          if (prev.containerWidth === nextWidth && prev.scrollLeft === el.scrollLeft) {
+          if (prev.containerWidth === nextWidth && prev.scrollLeft === Math.abs(el.scrollLeft)) {
             return prev
           }
           return {
-            scrollLeft: el.scrollLeft,
+            scrollLeft: Math.abs(el.scrollLeft),
             containerWidth: nextWidth,
           }
         })
@@ -127,14 +127,15 @@ export function useColumnVirtualization<TData extends RowData>({
       }
       resizeObserver?.disconnect()
     }
-  }, [containerRef])
+  }, [containerRef, enabled])
 
   const scrollToIndex = useCallback(
     (index: number) => {
       const container = containerRef.current
       if (!container || columns.length === 0) return
       const clampedIndex = Math.max(0, Math.min(index, columns.length - 1))
-      container.scrollLeft = offsets[clampedIndex] ?? 0
+      const rtl = container.closest('[dir]')?.getAttribute('dir') === 'rtl'
+      container.scrollLeft = (rtl ? -1 : 1) * (offsets[clampedIndex] ?? 0)
     },
     [columns.length, containerRef, offsets],
   )

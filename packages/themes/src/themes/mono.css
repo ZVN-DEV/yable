@@ -119,8 +119,8 @@
 /* ── Mono Dark Mode ─────────────────────────────────────────────────────── */
 
 @media (prefers-color-scheme: dark) {
-  .yable-theme-mono:not([data-yable-theme='light']),
-  .yable[data-theme='mono']:not([data-yable-theme='light']) {
+  .yable-theme-mono:not([data-yable-theme='light'], [data-yable-theme='light'] *),
+  .yable[data-theme='mono']:not([data-yable-theme='light'], [data-yable-theme='light'] *) {
     --yable-bg: #0a0a0a;
     --yable-bg-header: #141414;
     --yable-bg-footer: #141414;
@@ -173,55 +173,59 @@
   }
 }
 
-[data-yable-theme='dark'] .yable-theme-mono,
-[data-yable-theme='dark'] .yable[data-theme='mono'] {
-  --yable-bg: #0a0a0a;
-  --yable-bg-header: #141414;
-  --yable-bg-footer: #141414;
-  --yable-bg-row-alt: rgba(255, 255, 255, 0.02);
-  --yable-bg-row-hover: rgba(255, 255, 255, 0.035);
-  --yable-bg-row-selected: rgba(255, 255, 255, 0.06);
-  --yable-bg-row-expanded: rgba(255, 255, 255, 0.015);
-  --yable-bg-cell-editing: #1a1a1a;
-  --yable-bg-pinned: #111111;
-  --yable-bg-row-drag-over: rgba(255, 255, 255, 0.07);
+@scope ([data-yable-theme='dark']) to ([data-yable-theme='light']) {
+  :scope.yable-theme-mono,
+  :scope.yable[data-theme='mono'],
+  .yable-theme-mono,
+  .yable[data-theme='mono'] {
+    --yable-bg: #0a0a0a;
+    --yable-bg-header: #141414;
+    --yable-bg-footer: #141414;
+    --yable-bg-row-alt: rgba(255, 255, 255, 0.02);
+    --yable-bg-row-hover: rgba(255, 255, 255, 0.035);
+    --yable-bg-row-selected: rgba(255, 255, 255, 0.06);
+    --yable-bg-row-expanded: rgba(255, 255, 255, 0.015);
+    --yable-bg-cell-editing: #1a1a1a;
+    --yable-bg-pinned: #111111;
+    --yable-bg-row-drag-over: rgba(255, 255, 255, 0.07);
 
-  --yable-text-primary: #f5f5f5;
-  --yable-text-secondary: #999999;
-  --yable-text-tertiary: #666666;
-  --yable-text-header: #cccccc;
-  --yable-text-disabled: #444444;
-  --yable-text-link: #f5f5f5;
+    --yable-text-primary: #f5f5f5;
+    --yable-text-secondary: #999999;
+    --yable-text-tertiary: #666666;
+    --yable-text-header: #cccccc;
+    --yable-text-disabled: #444444;
+    --yable-text-link: #f5f5f5;
 
-  --yable-border-color: #262626;
-  --yable-border-color-strong: #393939;
+    --yable-border-color: #262626;
+    --yable-border-color-strong: #393939;
 
-  /* Accent — pure white in dark mode. Inverted Swiss. */
-  --yable-accent: #ffffff;
-  --yable-accent-hover: #e5e5e5;
-  --yable-accent-light: rgba(255, 255, 255, 0.06);
-  --yable-accent-text: #0a0a0a;
+    /* Accent — pure white in dark mode. Inverted Swiss. */
+    --yable-accent: #ffffff;
+    --yable-accent-hover: #e5e5e5;
+    --yable-accent-light: rgba(255, 255, 255, 0.06);
+    --yable-accent-text: #0a0a0a;
 
-  --yable-focus-ring: 0 0 0 2px #0a0a0a, 0 0 0 4px #ffffff;
+    --yable-focus-ring: 0 0 0 2px #0a0a0a, 0 0 0 4px #ffffff;
 
-  --yable-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --yable-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.6);
+    --yable-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --yable-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.6);
 
-  --yable-scrollbar-thumb: rgba(255, 255, 255, 0.2);
-  --yable-scrollbar-track: transparent;
+    --yable-scrollbar-thumb: rgba(255, 255, 255, 0.2);
+    --yable-scrollbar-track: transparent;
 
-  --yable-input-border: #393939;
-  --yable-input-border-hover: #555555;
-  --yable-input-bg-focus: #1a1a1a;
-  --yable-checkbox-border: #555555;
-  --yable-checkbox-bg: #262626;
+    --yable-input-border: #393939;
+    --yable-input-border-hover: #555555;
+    --yable-input-bg-focus: #1a1a1a;
+    --yable-checkbox-border: #555555;
+    --yable-checkbox-bg: #262626;
 
-  --yable-pagination-button-bg-hover: rgba(255, 255, 255, 0.05);
+    --yable-pagination-button-bg-hover: rgba(255, 255, 255, 0.05);
 
-  --yable-loading-shimmer: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.02) 25%,
-    rgba(255, 255, 255, 0.04) 37%,
-    rgba(255, 255, 255, 0.02) 63%
-  );
+    --yable-loading-shimmer: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.02) 25%,
+      rgba(255, 255, 255, 0.04) 37%,
+      rgba(255, 255, 255, 0.02) 63%
+    );
+  }
 }

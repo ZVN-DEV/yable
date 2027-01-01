@@ -27,9 +27,7 @@ export function CellInput<TData extends RowData, TValue>({
   const isAlwaysEditable = cell.getIsAlwaysEditable()
   const isRowEditing = table.isRowEditing(row.id)
 
-  // Get pending value or fall back to current
-  const pending = table.getPendingValue(row.id, column.id)
-  const currentValue = pending !== undefined ? pending : cell.getValue()
+  const currentValue = table.getCellRenderValue(row.id, column.id)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = type === 'number' ? Number(e.target.value) : e.target.value

@@ -21,8 +21,7 @@ export function CellDatePicker<TData extends RowData, TValue>({
   const isAlwaysEditable = cell.getIsAlwaysEditable()
   const isRowEditing = table.isRowEditing(row.id)
 
-  const pending = table.getPendingValue(row.id, column.id)
-  const currentValue = pending !== undefined ? pending : cell.getValue()
+  const currentValue = table.getCellRenderValue(row.id, column.id)
 
   // Format value for date input
   const formattedValue = formatDateValue(currentValue, type)

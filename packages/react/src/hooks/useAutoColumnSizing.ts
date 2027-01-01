@@ -9,6 +9,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { Column, RowData, Table } from '@zvndev/yable-core'
 import type { AutoColumnWidthOptions } from '../types'
 
+// Bundlers usually replace this check. Unbundled browser consumers need
+// neither a Node global nor @types/node for the optional development warning.
+declare const process: { env: { NODE_ENV?: string } }
+
 // ---------------------------------------------------------------------------
 // Pure width computation — fully testable, no DOM.
 // ---------------------------------------------------------------------------
@@ -472,6 +476,14 @@ export function useAutoColumnSizing<TData extends RowData>({
   // the column's natural width and ratchet it upward on every resize, so the
   // grid could never shrink back down.
   const stretchWrittenRef = useRef<Map<string, { applied: number; base: number }>>(new Map())
+  const stretchedColumns = useRef<Column<TData, unknown>[]>([])
+  useEffect(
+    () => () => {
+      for (const col of stretchedColumns.current) col._setStretchSize?.(undefined)
+      stretchedColumns.current = []
+    },
+    [table, enabled],
+  )
   // One-shot guard so the `fit`-under-virtualization downgrade warns at most once.
   const warnedDowngradeRef = useRef(false)
 
@@ -668,7 +680,12 @@ export function useAutoColumnSizing<TData extends RowData>({
       fitThreshold,
     })
 
-    if (downgradedFit && !warnedDowngradeRef.current && process.env.NODE_ENV !== 'production') {
+    if (
+      downgradedFit &&
+      !warnedDowngradeRef.current &&
+      typeof process !== 'undefined' &&
+      process.env.NODE_ENV !== 'production'
+    ) {
       warnedDowngradeRef.current = true
       console.warn(
         "[yable] autoColumnWidth overflow:'fit' fell back to 'scroll' under row virtualization: wrapped row heights aren't measured by the virtualizer. Use Pretext-measured heights, disable virtualization, or set overflow:'scroll' to silence this.",
@@ -717,6 +734,19 @@ export function useAutoColumnSizing<TData extends RowData>({
           next[input.id] = previous.base
           changed = true
         }
+      }
+    }
+
+    // Measure the previous widths before releasing their stretch exceptions:
+    // fixed columns need to recover their declared base on the next pass.
+    for (const col of stretchedColumns.current) col._setStretchSize?.(undefined)
+    stretchedColumns.current = []
+    if (underflow === 'stretch' || underflow === 'stretch-last') {
+      for (const col of columns) {
+        const width = widths[col.id]
+        if (width === undefined || (!autoIds.has(col.id) && !grown.has(col.id))) continue
+        col._setStretchSize?.(width)
+        stretchedColumns.current.push(col)
       }
     }
 
