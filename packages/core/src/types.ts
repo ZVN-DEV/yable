@@ -118,7 +118,8 @@ export interface ColumnDefExtensions<TData extends RowData, TValue = unknown> {
   maxSize?: number
   /**
    * Upper bound for USER drag-resize (defaults to `maxSize`). `maxSize` still
-   * caps auto-sizing/stretch; set this (e.g. `Number.POSITIVE_INFINITY`, or via
+   * caps content sizing and distribute; explicit stretch can exceed it.
+   * Set this (e.g. `Number.POSITIVE_INFINITY`, or via
    * `defaultColumnDef` for app-wide) to let a human drag a column past its
    * auto-size cap.
    */
@@ -218,9 +219,7 @@ export interface ColumnDefExtensions<TData extends RowData, TValue = unknown> {
    */
   align?: 'left' | 'center' | 'right'
   cellClassName?: string | ((ctx: CellContext<TData, TValue>) => string | undefined)
-  cellStyle?:
-    | React.CSSProperties
-    | ((ctx: CellContext<TData, TValue>) => React.CSSProperties | undefined)
+  cellStyle?: TableStyle | ((ctx: CellContext<TData, TValue>) => TableStyle | undefined)
   /**
    * Name of a reusable cell config supplied by framework adapters.
    * React resolves this through `YableProvider` / `useTable` config profiles.
@@ -357,6 +356,7 @@ export interface TableOptions<TData extends RowData> {
 
   // Sorting options
   enableSorting?: boolean
+  sortDescFirst?: boolean
   enableMultiSort?: boolean
   enableSortingRemoval?: boolean
   maxMultiSortColCount?: number
@@ -521,7 +521,7 @@ export interface TableOptions<TData extends RowData> {
 
   // Row styling
   rowClassName?: string | ((row: Row<TData>) => string | undefined)
-  rowStyle?: React.CSSProperties | ((row: Row<TData>) => React.CSSProperties)
+  rowStyle?: TableStyle | ((row: Row<TData>) => TableStyle)
 
   // Event handlers (adapters wire these to DOM events)
   onCellClick?: (event: CellClickEvent<TData>) => void
@@ -798,6 +798,8 @@ export interface PivotState {
 
 // Clipboard
 export interface ClipboardOptions {
+  /** Disable spreadsheet formula escaping only for trusted values. */
+  raw?: boolean
   /** Column delimiter for copy/paste. Default: '\t' (tab, for Excel compatibility) */
   delimiter?: string
   /** Row delimiter for copy/paste. Default: '\n' */
@@ -1143,6 +1145,8 @@ export interface Column<TData extends RowData, TValue = unknown> {
 
   // Sizing
   getSize: () => number
+  /** @internal Width assigned only while an explicit stretch policy is active. */
+  _setStretchSize?: (size: number | undefined) => void
   getStart: (position?: ColumnPinningPosition) => number
   getAfter: (position?: ColumnPinningPosition) => number
   getCanResize: () => boolean
@@ -1189,7 +1193,8 @@ export interface Column<TData extends RowData, TValue = unknown> {
 
   // Faceting
   getFacetedRowModel: () => RowModel<TData>
-  getFacetedUniqueValues: () => Map<unknown, number>
+  /** Stop at this many distinct values for UI inference. Counts may be partial with a limit. */
+  getFacetedUniqueValues: (limit?: number) => Map<unknown, number>
   getFacetedMinMaxValues: () => [number, number] | undefined
 
   // Grouping
@@ -1222,7 +1227,7 @@ export interface Header<TData extends RowData, TValue = unknown> {
   getSize: () => number
   getStart: (position?: ColumnPinningPosition) => number
   getContext: () => HeaderContext<TData, TValue>
-  getResizeHandler: () => ((event: unknown) => void) | undefined
+  getResizeHandler: () => ((event: unknown) => void | (() => void)) | undefined
 }
 
 export interface HeaderGroup<TData extends RowData> {
@@ -1460,7 +1465,15 @@ export interface CellFlashEvent {
 // Export Options
 // ---------------------------------------------------------------------------
 
+/** These scopes only cover records already loaded into this table. */
+export type ExportScope = 'page' | 'filtered' | 'selected' | 'loaded'
+
 export interface ExportOptions {
+  /** Defaults to page. Takes precedence over the legacy allRows flag. */
+  scope?: ExportScope
+  formatters?: Record<string, (value: unknown) => string>
+  /** Disable spreadsheet formula escaping only for trusted values. */
+  raw?: boolean
   format?: 'csv' | 'json'
   allRows?: boolean
   columns?: string[]
@@ -1547,12 +1560,9 @@ export interface ColumnHelper<TData extends RowData> {
   ) => ColumnDef<TData, unknown>[]
 }
 
-// ---------------------------------------------------------------------------
-// React Types (for rowStyle prop — keep minimal)
-// ---------------------------------------------------------------------------
-
-declare module 'react' {
-  interface CSSProperties {
-    [key: string]: string | number | undefined
-  }
-}
+/** Adapters can register an inline style type without changing the host framework's declarations. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface TableStyleExtensions {}
+export type TableStyle =
+  | Record<string, string | number | undefined>
+  | TableStyleExtensions[keyof TableStyleExtensions]

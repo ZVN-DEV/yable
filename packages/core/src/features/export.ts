@@ -1,13 +1,16 @@
 // @zvndev/yable-core — Export Utilities
 // Export table data as CSV or JSON strings.
 
-import type { RowData, Table, Column, Row } from '../types'
+import type { RowData, Table, Column, ExportScope } from '../types'
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 export interface ExportOptions {
+  scope?: ExportScope
+  /** Legacy: include the pre-pagination view. An explicit scope wins. */
+  allRows?: boolean
   /** Which columns to include (default: all visible) */
   columns?: string[]
   /** Whether to include column headers (default: true) */
@@ -19,6 +22,8 @@ export interface ExportOptions {
 }
 
 export interface CsvExportOptions extends ExportOptions {
+  /** Skip spreadsheet formula protection only for trusted data. */
+  raw?: boolean
   /** Delimiter character (default: ',') */
   delimiter?: string
   /** Add BOM for Excel compatibility (default: true) */
@@ -41,29 +46,13 @@ function getHeaderText<TData extends RowData>(col: Column<TData, unknown>): stri
 }
 
 /**
- * Get the cell value for a row/column, applying a formatter if one exists.
- */
-function getCellString<TData extends RowData>(
-  row: Row<TData>,
-  col: Column<TData, unknown>,
-  formatters?: Record<string, (value: unknown) => string>,
-): string {
-  const raw = row.getValue(col.id)
-  if (formatters && col.id in formatters) {
-    return formatters[col.id]!(raw)
-  }
-  if (raw === null || raw === undefined) return ''
-  return String(raw)
-}
-
-/**
  * Resolve which columns to export from the table.
  */
-function resolveColumns<TData extends RowData>(
+export function resolveColumns<TData extends RowData>(
   table: Table<TData>,
   columnIds?: string[],
 ): Column<TData, unknown>[] {
-  if (columnIds && columnIds.length > 0) {
+  if (columnIds !== undefined) {
     return columnIds
       .map((id) => table.getColumn(id))
       .filter((col): col is Column<TData, unknown> => col !== undefined)
@@ -71,27 +60,44 @@ function resolveColumns<TData extends RowData>(
   return table.getVisibleLeafColumns()
 }
 
-const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/
-
-/**
- * Sanitize a value that could be interpreted as a formula by spreadsheet
- * software (Excel, Google Sheets). Prefixes with a tab character to
- * neutralise formula interpretation while preserving the displayed value.
- */
-function sanitizeFormulaInjection(value: string): string {
-  if (CSV_FORMULA_PREFIX.test(value)) {
-    return '\t' + value
+export function resolveExportRows<TData extends RowData>(
+  table: Table<TData>,
+  options?: ExportOptions,
+) {
+  switch (options?.scope) {
+    case 'loaded':
+      return table.getCoreRowModel().flatRows
+    case 'selected':
+      return table.getSelectedRowModel().flatRows
+    case 'filtered':
+      return table.getSortedRowModel().flatRows
+    case 'page':
+      return table.getRowModel().rows
+    default:
+      return options?.allRows ? table.getPrePaginationRowModel().rows : table.getRowModel().rows
   }
-  return value
 }
 
-/**
- * Quote a CSV value if it contains the delimiter, a newline, or the quote
- * character. Escape quote characters by doubling them.
- */
-function quoteCsvValue(value: string, delimiter: string, quoteChar: string): string {
+/** Neutralize formula prefixes before quoting. A tab would add a field in TSV. */
+export function spreadsheetField(
+  input: unknown,
+  delimiter: string,
+  raw = false,
+  quoteChar = '"',
+  rowDelimiter = '\n',
+): string {
+  let value = String(input ?? '')
+  if (
+    !raw &&
+    typeof input !== 'number' &&
+    typeof input !== 'bigint' &&
+    /^(?:[\t\r\n]|[\s\p{Cc}]*[=+\-@＝＋－＠])/u.test(value)
+  ) {
+    value = (delimiter.includes('\t') ? "'" : '\t') + value
+  }
   if (
     value.includes(delimiter) ||
+    value.includes(rowDelimiter) ||
     value.includes('\n') ||
     value.includes('\r') ||
     value.includes(quoteChar)
@@ -124,15 +130,14 @@ export function exportToCsv<TData extends RowData>(
   const includeHeaders = options?.includeHeaders ?? true
 
   const columns = resolveColumns(table, options?.columns)
-  const rows = table.getRowModel().rows
-
+  if (table.options.enableExport === false) return ''
+  const rows = resolveExportRows(table, options)
+  const field = (value: unknown) => spreadsheetField(value, delimiter, options?.raw, quoteChar)
   const lines: string[] = []
 
   // Header row
   if (includeHeaders) {
-    const headerLine = columns
-      .map((col) => quoteCsvValue(getHeaderText(col), delimiter, quoteChar))
-      .join(delimiter)
+    const headerLine = columns.map((col) => field(getHeaderText(col))).join(delimiter)
     lines.push(headerLine)
   }
 
@@ -140,8 +145,12 @@ export function exportToCsv<TData extends RowData>(
   for (const row of rows) {
     const line = columns
       .map((col) => {
-        const value = sanitizeFormulaInjection(getCellString(row, col, options?.formatters))
-        return quoteCsvValue(value, delimiter, quoteChar)
+        const value = row.getValue(col.id)
+        return field(
+          options?.formatters && Object.prototype.hasOwnProperty.call(options.formatters, col.id)
+            ? options.formatters[col.id]!(value)
+            : value,
+        )
       })
       .join(delimiter)
     lines.push(line)
@@ -164,15 +173,18 @@ export function exportToJson<TData extends RowData>(
   options?: ExportOptions,
 ): string {
   const columns = resolveColumns(table, options?.columns)
-  const rows = table.getRowModel().rows
-  const includeHeaders = options?.includeHeaders ?? true
+  if (table.options.enableExport === false) return ''
+  const rows = resolveExportRows(table, options)
+  // Fall back as a set: mixing labels and IDs could introduce new collisions.
+  const includeHeaders =
+    options?.includeHeaders !== false && new Set(columns.map(getHeaderText)).size === columns.length
 
   const data = rows.map((row) => {
-    const obj: Record<string, unknown> = {}
+    const obj: Record<string, unknown> = Object.create(null)
     for (const col of columns) {
       const key = includeHeaders ? getHeaderText(col) : col.id
       const raw = row.getValue(col.id)
-      if (options?.formatters && col.id in options.formatters) {
+      if (options?.formatters && Object.prototype.hasOwnProperty.call(options.formatters, col.id)) {
         obj[key] = options.formatters[col.id]!(raw)
       } else {
         obj[key] = raw ?? null

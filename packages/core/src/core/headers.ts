@@ -115,8 +115,12 @@ export function createHeader<TData extends RowData, TValue = unknown>(
 
       return (event: unknown) => {
         const e = event as MouseEvent | TouchEvent
-        const startX =
-          'touches' in e ? (e as TouchEvent).touches[0]!.clientX : (e as MouseEvent).clientX
+        const touch = 'touches' in e
+        const startX = touch ? e.touches[0]?.clientX : e.clientX
+        if (startX === undefined) return
+        const initialSizing = table.getState().columnSizing
+        let active = true
+        let changed = false
         const startSize = header.getSize()
         const resizeMode = table.options.columnResizeMode ?? 'onChange'
         const directionMultiplier = table.options.columnResizeDirection === 'rtl' ? -1 : 1
@@ -140,8 +144,9 @@ export function createHeader<TData extends RowData, TValue = unknown>(
           moveEvent.preventDefault()
           const currentX =
             'touches' in moveEvent
-              ? (moveEvent as TouchEvent).touches[0]!.clientX
+              ? moveEvent.touches[0]?.clientX
               : (moveEvent as MouseEvent).clientX
+          if (currentX === undefined) return
           const delta = (currentX - startX) * directionMultiplier
 
           table.setColumnSizingInfo((old) => ({
@@ -151,27 +156,36 @@ export function createHeader<TData extends RowData, TValue = unknown>(
           }))
 
           if (resizeMode === 'onChange') {
+            changed = true
             applySizing(delta)
           }
         }
 
         const onEnd = (endEvent?: MouseEvent | TouchEvent) => {
+          if (!active) return
+          active = false
           document.removeEventListener('mousemove', onMove)
           document.removeEventListener('mouseup', onEnd)
           document.removeEventListener('touchmove', onMove as EventListener)
           document.removeEventListener('touchend', onEnd)
+          document.removeEventListener('touchcancel', cancel)
 
-          if (resizeMode === 'onEnd') {
-            let delta = table.getState().columnSizingInfo.deltaOffset ?? 0
-            if (endEvent) {
-              const currentX =
-                'changedTouches' in endEvent
-                  ? (endEvent as TouchEvent).changedTouches[0]?.clientX
-                  : (endEvent as MouseEvent).clientX
-              if (typeof currentX === 'number') {
-                delta = (currentX - startX) * directionMultiplier
+          if (!endEvent && changed) {
+            // Restore only this gesture's columns and retain unrelated updates.
+            table.setColumnSizing((old) => {
+              const next = { ...old }
+              for (const id of startSizes.keys()) {
+                const size = initialSizing[id]
+                if (size === undefined) delete next[id]
+                else next[id] = size
               }
-            }
+              return next
+            })
+          } else if (endEvent && resizeMode === 'onEnd') {
+            let delta = table.getState().columnSizingInfo.deltaOffset ?? 0
+            const currentX =
+              'changedTouches' in endEvent ? endEvent.changedTouches[0]?.clientX : endEvent.clientX
+            if (typeof currentX === 'number') delta = (currentX - startX) * directionMultiplier
             applySizing(delta)
           }
 
@@ -194,10 +208,16 @@ export function createHeader<TData extends RowData, TValue = unknown>(
           ]),
         }))
 
-        document.addEventListener('mousemove', onMove)
-        document.addEventListener('mouseup', onEnd)
-        document.addEventListener('touchmove', onMove as EventListener)
-        document.addEventListener('touchend', onEnd)
+        const cancel = () => onEnd()
+        if (touch) {
+          document.addEventListener('touchmove', onMove, { passive: false })
+          document.addEventListener('touchend', onEnd)
+          document.addEventListener('touchcancel', cancel)
+        } else {
+          document.addEventListener('mousemove', onMove)
+          document.addEventListener('mouseup', onEnd)
+        }
+        return cancel
       }
     },
   }

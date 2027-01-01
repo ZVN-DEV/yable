@@ -33,6 +33,8 @@ export type {
   TableOptionsResolved,
   Table,
   TableState,
+  TableStyle,
+  TableStyleExtensions,
 
   // State slices
   SortDirection,
@@ -115,6 +117,7 @@ export type {
 
   // Export
   ExportOptions,
+  ExportScope,
 
   // Column Helper
   ColumnHelper,
@@ -124,7 +127,8 @@ export type {
 // Core Engine
 // ---------------------------------------------------------------------------
 
-export { createTable } from './core/table'
+export { createTable, createInitialTableState, resolveTableOptions } from './core/table'
+export { getInteractionRows } from './features/interactionModel'
 export { resolveSortingFn, resolveFilterFn } from './core/resolvers'
 export { createColumn } from './core/column'
 export { createRow } from './core/row'
@@ -167,6 +171,17 @@ export { sortingFns } from './sortingFns'
 export type { BuiltInSortingFn } from './sortingFns'
 
 export { filterFns } from './filterFns'
+export {
+  createExpressionFilter,
+  parseFilterExpression,
+  serializeFilterExpression,
+} from './features/filterExpression'
+export type {
+  FilterExpression,
+  FilterGroup,
+  FilterCondition,
+  FilterOperator,
+} from './features/filterExpression'
 export type { BuiltInFilterFn } from './filterFns'
 
 export { aggregationFns } from './aggregationFns'
@@ -231,7 +246,14 @@ export type { UndoRedoOptions } from './features/undoRedo'
 // Clipboard
 // ---------------------------------------------------------------------------
 
-export { serializeCells, parseClipboardText, applyCellPaste } from './features/clipboard'
+export {
+  serializeCells,
+  parseClipboardText,
+  applyCellPaste,
+  prepareClipboardCut,
+  getClipboardTarget,
+  prepareClipboardPaste,
+} from './features/clipboard'
 export type { SerializeOptions, ParseOptions } from './features/clipboard'
 
 // ---------------------------------------------------------------------------

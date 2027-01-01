@@ -311,6 +311,7 @@ export class FormulaParser {
     // Unary minus or plus
     if (token && token.type === 'operator' && (token.value === '-' || token.value === '+')) {
       this.pos++
+      this.guardDepth()
       const operand = this.parseUnary()
       return {
         type: 'unaryOp',

@@ -3,9 +3,7 @@
 // Tab moves between cells within the row, Enter commits, Escape cancels.
 
 import type { RowData, Table, ColumnDefExtensions, EditingState, YableEventMap } from '../types'
-import { getCommitCoordinator } from '../core/table'
-import { fireColumnCommitHooks } from '../core/editCommitHooks'
-
+import { submitChanges } from '../core/editCommitHooks'
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -42,6 +40,7 @@ export interface RowEditCancelEvent<TData extends RowData> {
 export function createFullRowEditingIntegration<TData extends RowData>(
   table: Table<TData>,
 ): {
+  clearSnapshots: () => void
   /** Get set of currently editing row IDs */
   getEditingRows: () => Set<string>
   /** Start editing all editable cells in a row */
@@ -55,6 +54,7 @@ export function createFullRowEditingIntegration<TData extends RowData>(
   /** Get editable column IDs for a row */
   getEditableColumns: (rowId: string) => string[]
 } {
+  const snapshots = new Map<string, Record<string, unknown> | undefined>()
   const getEditingRows = () => new Set(table.getState().editing.editingRows ?? [])
 
   const setRowEditing = (rowId: string, editing: boolean) => {
@@ -102,6 +102,8 @@ export function createFullRowEditingIntegration<TData extends RowData>(
       return
     }
 
+    if (getEditingRows().has(rowId)) return
+    snapshots.set(rowId, table.getState().editing.pendingValues[rowId])
     setRowEditing(rowId, true)
 
     // Initialize pending values for all editable columns with current values
@@ -137,77 +139,14 @@ export function createFullRowEditingIntegration<TData extends RowData>(
     const pendingRow = table.getPendingRow(rowId)
     const values: Record<string, unknown> = pendingRow ? { ...pendingRow } : {}
 
-    // Validate all editable columns
-    const editableColumnIds = getEditableColumns(rowId)
-    const errors: Record<string, string> = {}
+    if (table.getValidationErrors()[rowId]) return
 
-    for (const colId of editableColumnIds) {
-      const column = table.getColumn(colId)
-      if (!column) continue
-
-      const editConfig = (
-        column.columnDef as typeof column.columnDef & Partial<ColumnDefExtensions<TData>>
-      ).editConfig
-      if (editConfig?.validate) {
-        const value = values[colId] ?? row.getValue(colId)
-        const error = editConfig.validate(value, row)
-        if (error) {
-          errors[colId] = error
-        }
-      }
-    }
-
-    // If there are validation errors, don't commit
-    if (Object.keys(errors).length > 0) {
-      return
-    }
-
-    // Clean up editing state
+    snapshots.delete(rowId)
     setRowEditing(rowId, false)
-
-    // NOTE: do NOT call table.commitEdit() here. commitEdit() dispatches the
-    // active cell on its own (through onCommit/onEditCommit), and the row-level
-    // dispatch below already includes that cell's pending value in `values`.
-    // Calling both fired the consumer's save handler twice for one row commit —
-    // once with a partial payload (just the active cell), once with the full
-    // row. The active cell's editing state is cleared by the setEditing() call
-    // at the end of this function instead.
-
-    // Per-column commit hooks fire for every committed cell, independent of the
-    // table-level onCommit/onEditCommit handler below.
-    fireColumnCommitHooks(table, { [rowId]: values })
-
-    // Dispatch through CommitCoordinator if onCommit is defined; otherwise
-    // fall back to the legacy onEditCommit hook.
-    const opts = table.options
-    if (opts.onCommit) {
-      const coordinator = getCommitCoordinator(table as Table<RowData>)
-      if (coordinator) {
-        const patches = editableColumnIds.map((colId) => {
-          let previousValue: unknown
-          try {
-            previousValue = row.getValue(colId)
-          } catch {
-            previousValue = undefined
-          }
-          return {
-            rowId,
-            columnId: colId,
-            value: values[colId],
-            previousValue,
-          }
-        })
-        // Fire and forget — the coordinator owns the lifecycle
-        void coordinator.dispatch(patches)
-      }
-    } else if (opts.onEditCommit) {
-      opts.onEditCommit({ [rowId]: values as Partial<TData> })
-    }
-
-    // Clear pending values for this row
+    const submit = table.options.autoCommit !== false
     table.setEditing((old: EditingState) => {
-      const pendingValues = { ...(old.pendingValues ?? {}) }
-      delete pendingValues[rowId]
+      const pendingValues = { ...old.pendingValues }
+      if (submit) delete pendingValues[rowId]
       return {
         ...old,
         pendingValues,
@@ -215,6 +154,7 @@ export function createFullRowEditingIntegration<TData extends RowData>(
       }
     })
 
+    if (submit && !submitChanges(table, { [rowId]: values })) return
     table.events.emit('row:edit:commit', {
       rowId,
       row,
@@ -223,6 +163,7 @@ export function createFullRowEditingIntegration<TData extends RowData>(
   }
 
   const cancelRowEdit = (rowId: string) => {
+    if (!getEditingRows().has(rowId)) return
     let row: import('../types').Row<TData>
     try {
       row = table.getRow(rowId, true)
@@ -233,10 +174,12 @@ export function createFullRowEditingIntegration<TData extends RowData>(
 
     setRowEditing(rowId, false)
 
-    // Clear pending values for this row
+    const snapshot = snapshots.get(rowId)
+    snapshots.delete(rowId)
     table.setEditing((old: EditingState) => {
       const pendingValues = { ...(old.pendingValues ?? {}) }
-      delete pendingValues[rowId]
+      if (snapshot) pendingValues[rowId] = snapshot
+      else delete pendingValues[rowId]
       return {
         ...old,
         pendingValues,
@@ -253,6 +196,7 @@ export function createFullRowEditingIntegration<TData extends RowData>(
   const isRowEditing = (rowId: string) => getEditingRows().has(rowId)
 
   return {
+    clearSnapshots: () => snapshots.clear(),
     getEditingRows,
     startRowEditing,
     commitRowEdit,

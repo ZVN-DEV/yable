@@ -18,6 +18,15 @@ export function createRow<TData extends RowData>(
   subRows?: Row<TData>[],
   parentId?: string,
 ): Row<TData> {
+  const allowed = (option: boolean | ((row: Row<TData>) => boolean) | undefined) => {
+    if (typeof option !== 'function') return option !== false
+    try {
+      return option(row)
+    } catch (error) {
+      console.error(`[yable] Row capability check failed for "${id}":`, error)
+      return false
+    }
+  }
   const row: Row<TData> = {
     id,
     index: rowIndex,
@@ -67,7 +76,7 @@ export function createRow<TData extends RowData>(
 
     // Selection
     getIsSelected: () => {
-      return table.getState().rowSelection?.[id] ?? false
+      return table.getState().rowSelection?.[id] === true
     },
     getIsSomeSelected: () => {
       if (row.subRows.length === 0) return false
@@ -79,39 +88,30 @@ export function createRow<TData extends RowData>(
       if (row.subRows.length === 0) return false
       return row.subRows.every((sub) => sub.getIsSelected())
     },
-    getCanSelect: () => {
-      const opts = table.options
-      if (typeof opts.enableRowSelection === 'function') {
-        return opts.enableRowSelection(row)
-      }
-      return opts.enableRowSelection !== false
-    },
-    getCanMultiSelect: () => {
-      return table.options.enableMultiRowSelection !== false
-    },
-    getCanSelectSubRows: () => {
-      return table.options.enableSubRowSelection !== false
-    },
+    getCanSelect: () => allowed(table.options.enableRowSelection),
+    getCanMultiSelect: () => allowed(table.options.enableMultiRowSelection),
+    getCanSelectSubRows: () => allowed(table.options.enableSubRowSelection),
     toggleSelected: (value?: boolean, opts?: { selectChildren?: boolean }) => {
+      if (!row.getCanSelect()) return
       const isSelected = value ?? !row.getIsSelected()
+      const multi = row.getCanMultiSelect()
       table.setRowSelection((old) => {
-        const next = { ...old }
-        if (isSelected) {
-          next[id] = true
-        } else {
-          delete next[id]
-        }
-
-        if (opts?.selectChildren !== false && row.subRows.length > 0) {
-          for (const subRow of row.subRows) {
-            if (isSelected) {
-              next[subRow.id] = true
-            } else {
-              delete next[subRow.id]
-            }
+        const next = isSelected && !multi ? {} : { ...old }
+        const apply = (target: Row<TData>) => {
+          if (isSelected)
+            Object.defineProperty(next, target.id, {
+              value: true,
+              enumerable: true,
+              configurable: true,
+              writable: true,
+            })
+          else delete next[target.id]
+          if (!multi || opts?.selectChildren === false || !target.getCanSelectSubRows()) return
+          for (const child of target.subRows) {
+            if (child.getCanSelect() && child.getCanMultiSelect()) apply(child)
           }
         }
-
+        apply(row)
         return next
       })
     },
@@ -128,15 +128,30 @@ export function createRow<TData extends RowData>(
       return (expanded as Record<string, boolean>)?.[id] ?? false
     },
     getCanExpand: () => {
-      return row.subRows.length > 0 || (table.options.getRowCanExpand?.(row) ?? false)
+      return (
+        table.options.enableExpanding !== false &&
+        (table.options.getRowCanExpand
+          ? allowed(table.options.getRowCanExpand)
+          : row.subRows.length > 0)
+      )
     },
     getIsGrouped: () => {
       return !!row.groupingColumnId
     },
     toggleExpanded: (expanded?: boolean) => {
+      if (table.options.enableExpanding === false) return
+      const isExpanded = expanded ?? !row.getIsExpanded()
       table.setExpanded((old) => {
-        const prev = old === true ? {} : { ...(old as Record<string, boolean>) }
-        const isExpanded = expanded ?? !row.getIsExpanded()
+        if (old === true && isExpanded) return old
+        const prev =
+          old === true
+            ? Object.fromEntries(
+                table
+                  .getPreExpandedRowModel()
+                  .flatRows.filter((r) => r.getCanExpand())
+                  .map((r) => [r.id, true]),
+              )
+            : { ...old }
         if (isExpanded) {
           prev[id] = true
         } else {
@@ -159,7 +174,7 @@ export function createRow<TData extends RowData>(
       return false
     },
     getCanPin: () => {
-      return table.options.enableRowPinning !== false
+      return allowed(table.options.enableRowPinning)
     },
     pin: (
       position: RowPinningPosition,

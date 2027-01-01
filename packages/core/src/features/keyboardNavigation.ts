@@ -2,6 +2,7 @@
 // Focused-cell state helpers plus spreadsheet-style navigation rules.
 
 import { clamp } from '../utils'
+import { getInteractionRows } from './interactionModel'
 import type {
   Column,
   KeyboardNavigationAction,
@@ -24,7 +25,7 @@ function getRowsAndColumns<TData extends RowData>(
   columns: Column<TData, unknown>[]
 } {
   return {
-    rows: table.getRowModel().rows,
+    rows: getInteractionRows(table),
     columns: table.getVisibleLeafColumns(),
   }
 }

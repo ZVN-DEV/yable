@@ -93,280 +93,215 @@ export interface PivotRow {
 // PivotEngine
 // ---------------------------------------------------------------------------
 
-export class PivotEngine<TData extends RowData> {
-  private config: PivotConfig
-  private data: TData[]
-  private getValueFn: (row: TData, field: string) => unknown
-
-  constructor(
-    data: TData[],
-    config: PivotConfig,
-    getValueFn: (row: TData, field: string) => unknown,
-  ) {
-    this.data = data
-    this.config = config
-    this.getValueFn = getValueFn
+// Keep existing public IDs where unambiguous, reserving those IDs before
+// disambiguating collisions (including labels containing our separators).
+function assignUniqueIds(items: { id: string }[], keys: string[]) {
+  const reserved = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const { id } of items) {
+    if (reserved.has(id)) duplicates.add(id)
+    reserved.add(id)
   }
+  items.forEach((item, i) => {
+    if (!duplicates.has(item.id)) return
+    let id = `${item.id}:${keys[i]}`
+    while (reserved.has(id)) id += ':'
+    reserved.add(id)
+    item.id = id
+  })
+}
 
-  // -----------------------------------------------------------------------
-  // Generate pivot columns
-  // -----------------------------------------------------------------------
+function dimension(value: unknown) {
+  return [value === null ? 'null' : typeof value, String(value ?? '')] as const
+}
+
+export class PivotEngine<TData extends RowData> {
+  constructor(
+    private data: TData[],
+    private config: PivotConfig,
+    private getValueFn: (row: TData, field: string, index: number) => unknown,
+    private sourceRows?: Row<TData>[],
+  ) {}
 
   generateColumns(): PivotColumn[] {
+    return this.buildColumns().columns
+  }
+
+  private buildColumns() {
     const { columnFields, valueFields } = this.config
-    const columns: PivotColumn[] = []
-
-    if (columnFields.length === 0) {
-      // No column fields — just create value columns directly
-      for (const vf of valueFields) {
-        columns.push({
-          id: `pivot_val_${vf.field}`,
-          header:
-            vf.label ??
-            `${vf.field} (${typeof vf.aggregation === 'string' ? vf.aggregation : 'custom'})`,
-          path: [],
-          valueField: vf.field,
-          aggregation: vf.aggregation,
+    const paths = new Map<string, string[]>()
+    // Intern paths to use their identity as a bucket key, even when two
+    // different typed paths happen to have the same display labels.
+    const rowPaths = columnFields.length
+      ? this.data.map((item, i) => {
+          const parts = columnFields.map((cf) => dimension(this.getValueFn(item, cf.field, i)))
+          const key = JSON.stringify(parts)
+          if (!paths.has(key))
+            paths.set(
+              key,
+              parts.map((part) => part[1]),
+            )
+          return paths.get(key)!
         })
-      }
-      return columns
-    }
+      : []
 
-    // Collect unique column group paths
-    const columnPaths = this.getUniqueColumnPaths()
-
-    for (const path of columnPaths) {
-      for (const vf of valueFields) {
+    const columns: PivotColumn[] = []
+    const keys: string[] = []
+    const add = (key: string, path: string[], subtotal = false) => {
+      valueFields.forEach((vf, index) => {
+        const agg = typeof vf.aggregation === 'string' ? vf.aggregation : 'custom'
+        const label = vf.label ?? vf.field
         const pathLabel = path.join(' / ')
-        const aggLabel = typeof vf.aggregation === 'string' ? vf.aggregation : 'custom'
+        const prefix = subtotal ? 'subtotal' : path.length ? path.join('_') : 'val'
         columns.push({
-          id: `pivot_${path.join('_')}_${vf.field}`,
-          header:
-            valueFields.length > 1
-              ? `${pathLabel} - ${vf.label ?? vf.field} (${aggLabel})`
-              : pathLabel,
+          id: `pivot_${prefix}_${vf.field}`,
+          header: subtotal
+            ? `Total - ${label}`
+            : !path.length
+              ? (vf.label ?? `${vf.field} (${agg})`)
+              : valueFields.length > 1
+                ? `${pathLabel} - ${label} (${agg})`
+                : pathLabel,
           path,
           valueField: vf.field,
           aggregation: vf.aggregation,
+          ...(subtotal && { isSubtotal: true }),
         })
-      }
-    }
-
-    // Add subtotal columns if configured
-    if (this.config.showColumnSubtotals && columnFields.length > 1) {
-      for (const vf of valueFields) {
-        columns.push({
-          id: `pivot_subtotal_${vf.field}`,
-          header: `Total - ${vf.label ?? vf.field}`,
-          path: [],
-          valueField: vf.field,
-          aggregation: vf.aggregation,
-          isSubtotal: true,
-        })
-      }
-    }
-
-    return columns
-  }
-
-  // -----------------------------------------------------------------------
-  // Generate pivot rows
-  // -----------------------------------------------------------------------
-
-  generateRows(): PivotRow[] {
-    const { rowFields } = this.config
-    const pivotColumns = this.generateColumns()
-
-    if (rowFields.length === 0) {
-      // No row fields — single row with all data
-      const values: Record<string, unknown> = {}
-      for (const col of pivotColumns) {
-        values[col.id] = this.aggregate(this.filterByColumnPath(this.data, col.path), col)
-      }
-
-      return [
-        {
-          id: 'pivot_all',
-          path: [],
-          label: 'All',
-          depth: 0,
-          hasChildren: false,
-          values,
-          sourceRows: this.data,
-        },
-      ]
-    }
-
-    const rows: PivotRow[] = []
-    this.buildRowGroups(this.data, rowFields, 0, [], pivotColumns, rows)
-
-    // Add grand total
-    if (this.config.showGrandTotal) {
-      const values: Record<string, unknown> = {}
-      for (const col of pivotColumns) {
-        values[col.id] = this.aggregate(this.filterByColumnPath(this.data, col.path), col)
-      }
-
-      rows.push({
-        id: 'pivot_grand_total',
-        path: ['__grand_total__'],
-        label: 'Grand Total',
-        depth: 0,
-        hasChildren: false,
-        isGrandTotal: true,
-        values,
-        sourceRows: this.data,
+        keys.push(JSON.stringify([key, vf.field, agg, index]))
       })
     }
-
-    return rows
-  }
-
-  // -----------------------------------------------------------------------
-  // Private helpers
-  // -----------------------------------------------------------------------
-
-  private getUniqueColumnPaths(): string[][] {
-    const { columnFields } = this.config
-    const pathSet = new Set<string>()
-    const paths: string[][] = []
-
-    for (const row of this.data) {
-      const path = columnFields.map((cf) => String(this.getValueFn(row, cf.field) ?? ''))
-      const key = path.join('|||')
-      if (!pathSet.has(key)) {
-        pathSet.add(key)
-        paths.push(path)
-      }
-    }
-
-    // Sort paths lexicographically
-    paths.sort((a, b) => {
-      for (let i = 0; i < Math.max(a.length, b.length); i++) {
-        const cmp = (a[i] ?? '').localeCompare(b[i] ?? '')
-        if (cmp !== 0) return cmp
+    if (!columnFields.length) add('all', [])
+    for (const [key, path] of [...paths].sort(([, a], [, b]) => {
+      for (let i = 0; i < a.length; i++) {
+        const cmp = a[i]!.localeCompare(b[i]!)
+        if (cmp) return cmp
       }
       return 0
-    })
-
-    return paths
+    }))
+      add(key, path)
+    if (this.config.showColumnSubtotals && columnFields.length > 1) add('subtotal', [], true)
+    assignUniqueIds(columns, keys)
+    return { columns, rowPaths }
   }
 
-  private buildRowGroups(
-    data: TData[],
-    rowFields: PivotFieldConfig[],
-    depth: number,
-    parentPath: string[],
-    pivotColumns: PivotColumn[],
-    result: PivotRow[],
-  ): void {
-    if (depth >= rowFields.length) return
+  generateRows(): PivotRow[] {
+    return this.generateModel().rows
+  }
 
-    const field = rowFields[depth]!
-    const groups = new Map<string, TData[]>()
-
-    for (const item of data) {
-      const value = String(this.getValueFn(item, field.field) ?? '')
-      if (!groups.has(value)) {
-        groups.set(value, [])
+  generateModel() {
+    const { columns, rowPaths } = this.buildColumns()
+    const { rowFields } = this.config
+    const rows: PivotRow[] = []
+    const keys: string[] = []
+    const inputs = this.data.map(
+      (item, index) => this.sourceRows?.[index] ?? this.adaptRow(item, index),
+    )
+    const indices = this.data.map((_, index) => index)
+    const aggregate = (group: number[]) => {
+      const buckets = new Map<string[], Row<TData>[]>()
+      const all = group.map((index) => {
+        const row = inputs[index]!
+        const path = rowPaths[index]
+        if (path) {
+          if (!buckets.has(path)) buckets.set(path, [])
+          buckets.get(path)!.push(row)
+        }
+        return row
+      })
+      const values: Record<string, unknown> = {}
+      for (const col of columns) {
+        const matching = col.path.length ? buckets.get(col.path) : all
+        const fn =
+          typeof col.aggregation === 'function'
+            ? (col.aggregation as unknown as AggregationFn<TData>)
+            : Object.prototype.hasOwnProperty.call(aggregationFns, col.aggregation)
+              ? aggregationFns[col.aggregation]
+              : undefined
+        try {
+          values[col.id] = matching?.length && fn ? fn(col.valueField, matching, matching) : null
+        } catch (error) {
+          console.error('[yable] Pivot aggregation failed for', col.id, error)
+          values[col.id] = null
+        }
       }
-      groups.get(value)!.push(item)
+      return values
     }
 
-    // Sort group keys
-    const sortedKeys = [...groups.keys()].sort()
-
-    for (const key of sortedKeys) {
-      const groupData = groups.get(key)!
-      const path = [...parentPath, key]
-      const hasMoreFields = depth < rowFields.length - 1
-
-      // Aggregate values for this row group
-      const values: Record<string, unknown> = {}
-      for (const col of pivotColumns) {
-        // Filter data by column path if applicable
-        const filteredData = this.filterByColumnPath(groupData, col.path)
-        values[col.id] = this.aggregate(filteredData, col)
+    const visit = (indices: number[], parent: string[], parentKeys: string[]) => {
+      const depth = parent.length
+      const field = rowFields[depth]!.field
+      const groups = new Map<string, { label: string; indices: number[] }>()
+      for (const i of indices) {
+        const part = dimension(this.getValueFn(this.data[i]!, field, i))
+        const key = JSON.stringify(part)
+        if (!groups.has(key)) groups.set(key, { label: part[1], indices: [] })
+        groups.get(key)!.indices.push(i)
       }
-
-      result.push({
-        id: `pivot_row_${path.join('_')}`,
-        path,
-        label: key,
-        depth,
-        hasChildren: hasMoreFields,
-        values,
-        sourceRows: groupData,
-      })
-
-      // Recurse into sub-groups
-      if (hasMoreFields) {
-        this.buildRowGroups(groupData, rowFields, depth + 1, path, pivotColumns, result)
-
-        // Add subtotal row
+      for (const [key, group] of [...groups].sort(([, a], [, b]) =>
+        a.label < b.label ? -1 : a.label > b.label ? 1 : 0,
+      )) {
+        const path = [...parent, group.label]
+        const typedPath = [...parentKeys, key]
+        const hasChildren = depth + 1 < rowFields.length
+        const values = aggregate(group.indices)
+        const sourceRows = group.indices.map((i) => this.data[i]!)
+        rows.push({
+          id: `pivot_row_${path.join('_')}`,
+          path,
+          label: group.label,
+          depth,
+          hasChildren,
+          values,
+          sourceRows,
+        })
+        keys.push(JSON.stringify(typedPath))
+        if (!hasChildren) continue
+        visit(group.indices, path, typedPath)
         if (this.config.showRowSubtotals) {
-          const subtotalValues: Record<string, unknown> = {}
-          for (const col of pivotColumns) {
-            const filteredData = this.filterByColumnPath(groupData, col.path)
-            subtotalValues[col.id] = this.aggregate(filteredData, col)
-          }
-
-          result.push({
+          rows.push({
             id: `pivot_subtotal_${path.join('_')}`,
             path: [...path, '__subtotal__'],
-            label: `${key} Total`,
+            label: `${group.label} Total`,
             depth,
             hasChildren: false,
             isSubtotal: true,
-            values: subtotalValues,
-            sourceRows: groupData,
+            values: { ...values },
+            sourceRows,
           })
+          keys.push(JSON.stringify(typedPath))
         }
       }
     }
-  }
 
-  private filterByColumnPath(data: TData[], columnPath: string[]): TData[] {
-    if (columnPath.length === 0) return data
-
-    const { columnFields } = this.config
-    return data.filter((item) => {
-      for (let i = 0; i < columnPath.length && i < columnFields.length; i++) {
-        const value = String(this.getValueFn(item, columnFields[i]!.field) ?? '')
-        if (value !== columnPath[i]) return false
-      }
-      return true
-    })
-  }
-
-  private aggregate(data: TData[], pivotCol: PivotColumn): unknown {
-    if (data.length === 0) return null
-
-    const { aggregation, valueField } = pivotCol
-
-    if (typeof aggregation === 'function') {
-      // Custom aggregation function — adapt the signature
-      // Cast needed: AggregationFn<RowData> expects Row<RowData>[] but Row<TData> is structurally compatible at runtime
-      return aggregation(
-        valueField,
-        [] as unknown as Row<RowData>[],
-        [] as unknown as Row<RowData>[],
-      )
+    if (rowFields.length) visit(indices, [], [])
+    if (!rowFields.length || this.config.showGrandTotal) {
+      const grand = rowFields.length > 0
+      rows.push({
+        id: grand ? 'pivot_grand_total' : 'pivot_all',
+        path: grand ? ['__grand_total__'] : [],
+        label: grand ? 'Grand Total' : 'All',
+        depth: 0,
+        hasChildren: false,
+        ...(grand && { isGrandTotal: true }),
+        values: aggregate(indices),
+        sourceRows: this.data,
+      })
     }
+    assignUniqueIds(rows, keys)
+    return { columns, rows }
+  }
 
-    // Use built-in aggregation function
-    const aggFn = aggregationFns[aggregation as keyof typeof aggregationFns]
-    if (!aggFn) return null
-
-    // Create mock rows to pass to aggregation fn
-    const mockRows = data.map((item, i) => ({
+  // Standalone engines have no table; adapt each input once, preserving
+  // its source index and original for built-in and custom aggregations.
+  private adaptRow(item: TData, i: number): Row<TData> {
+    return {
       id: String(i),
       index: i,
       original: item,
       depth: 0,
       subRows: [],
-      getValue: (colId: string) => this.getValueFn(item, colId),
-      renderValue: (colId: string) => this.getValueFn(item, colId),
+      getValue: (colId: string) => this.getValueFn(item, colId, i),
+      renderValue: (colId: string) => this.getValueFn(item, colId, i),
       getAllCells: () => [],
       getVisibleCells: () => [],
       getLeftVisibleCells: () => [],
@@ -388,11 +323,9 @@ export class PivotEngine<TData extends RowData> {
       getIsPinned: () => false as const,
       getCanPin: () => false,
       pin: () => {},
-      getGroupingValue: (colId: string) => this.getValueFn(item, colId),
+      getGroupingValue: (colId: string) => this.getValueFn(item, colId, i),
       getLeafRows: () => [],
-    })) as unknown as Row<TData>[]
-
-    return aggFn(valueField, mockRows, mockRows)
+    } as unknown as Row<TData>
   }
 }
 
@@ -412,18 +345,27 @@ export function getPivotRowModel<TData extends RowData>(
   rowModel: RowModel<TData>
   columns: PivotColumn[]
 } {
-  const getValueFn = (item: TData, field: string): unknown => {
-    const column = table.getColumn(field)
-    if (column?.accessorFn) {
-      return column.accessorFn(item, 0)
+  const coreRows = table.getCoreRowModel().rows
+  const directFields = new Set(
+    config.valueFields.map((v) => v.field).filter((field) => !table.getColumn(field)?.accessorFn),
+  )
+  const sourceRows = data.map((item, i) => {
+    const row =
+      coreRows[i]?.original === item
+        ? coreRows[i]!
+        : createRow(table, table.options.getRowId?.(item, i) ?? String(i), item, i, 0)
+    // A measure can refer to a data property without a registered column.
+    if (!directFields.size) return row
+    return {
+      ...row,
+      getValue: <TValue = unknown>(field: string): TValue =>
+        directFields.has(field) ? item[field] : row.getValue<TValue>(field),
     }
-    // Fallback: direct property access
-    return (item as Record<string, unknown>)[field]
-  }
-
-  const engine = new PivotEngine(data, config, getValueFn)
-  const pivotColumns = engine.generateColumns()
-  const pivotRows = engine.generateRows()
+  })
+  const getValueFn = (item: TData, field: string, index: number): unknown =>
+    table.getColumn(field)?.accessorFn ? sourceRows[index]!.getValue(field) : item[field]
+  const engine = new PivotEngine(data, config, getValueFn, sourceRows)
+  const { columns: pivotColumns, rows: pivotRows } = engine.generateModel()
 
   // Convert PivotRows to Row<TData>
   const rows: Row<TData>[] = pivotRows.map((pr, index) => {

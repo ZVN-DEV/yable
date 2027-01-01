@@ -7,6 +7,7 @@ import { evaluate } from './evaluator'
 import {
   parseCellRef,
   parseRangeRef,
+  clipRange,
   expandRange,
   cellRefToString,
   extractReferences,
@@ -16,11 +17,14 @@ import {
 // Types
 // ---------------------------------------------------------------------------
 
+// The first unescaped underscore separates the IDs. Escaping only the row
+// preserves existing keys for simple rows, even if column names contain "_".
+export function formulaCellKey(rowId: string, columnId: string): string {
+  return `${rowId.replace(/%/g, '%25').replace(/_/g, '%5F')}_${columnId}`
+}
+
 interface FormulaEntry {
-  formula: string       // Raw formula string (with leading '=')
-  cellId: string        // Table cell ID: `${rowId}_${columnId}`
-  rowId: string
-  columnId: string
+  formula: string // Raw formula string (with leading '=')
   dependencies: string[] // Cell IDs this formula depends on
 }
 
@@ -33,6 +37,8 @@ export class FormulaEngine<TData extends RowData = any> {
   private formulas: Map<string, FormulaEntry> = new Map()
   private computedValues: Map<string, unknown> = new Map()
   private errors: Map<string, string> = new Map()
+  private referenced = new Set<string>()
+  private inputs: unknown[] = []
 
   constructor(table: Table<TData>) {
     this.table = table
@@ -42,51 +48,68 @@ export class FormulaEngine<TData extends RowData = any> {
   // Public API
   // -----------------------------------------------------------------------
 
+  clear(): void {
+    this.formulas.clear()
+    this.computedValues.clear()
+    this.errors.clear()
+    this.referenced.clear()
+    this.inputs = []
+  }
+
+  private currentInputs(): unknown[] {
+    return [
+      this.table.getCoreRowModel(),
+      this.table.getVisibleLeafColumns(),
+      this.table.getState().editing.pendingValues,
+    ]
+  }
+
   /**
    * Sets a formula on a cell. If the value starts with '=', it's treated as
-   * a formula; otherwise, it's stored as a regular value.
+   * a formula; otherwise, the formula is removed.
    */
   setFormula(rowId: string, columnId: string, formula: string): void {
-    const cellId = `${rowId}_${columnId}`
+    const cellId = formulaCellKey(rowId, columnId)
 
     if (!formula.startsWith('=')) {
       // Not a formula — remove any existing formula for this cell
       this.formulas.delete(cellId)
       this.computedValues.delete(cellId)
       this.errors.delete(cellId)
-      return
+    } else {
+      const entry: FormulaEntry = { formula, dependencies: [] }
+      const inputs = this.currentInputs()
+      const changed = this.formulas.size > 0 && inputs.some((v, i) => v !== this.inputs[i])
+      this.inputs = inputs
+      this.formulas.set(cellId, entry)
+      // Independent registrations (e.g. one line total per row) need not
+      // re-evaluate every preceding formula. A cycle necessarily references us.
+      if (!changed && !this.referenced.has(cellId)) {
+        this.errors.delete(cellId)
+        this.computedValues.delete(cellId)
+        this.prepare(cellId, entry)
+        if (!this.referenced.has(cellId)) {
+          if (!this.errors.has(cellId)) this.evaluateCell(cellId)
+          return
+        }
+      }
     }
+    this.evaluateAll()
+  }
 
-    // Extract dependencies
-    const deps = this.extractDependencies(formula)
-
-    const entry: FormulaEntry = {
-      formula,
-      cellId,
-      rowId,
-      columnId,
-      dependencies: deps,
+  getSnapshot() {
+    return {
+      formulas: Object.fromEntries(Array.from(this.formulas, ([id, entry]) => [id, entry.formula])),
+      computedValues: Object.fromEntries(this.computedValues),
+      errors: Object.fromEntries(this.errors),
     }
-
-    this.formulas.set(cellId, entry)
-
-    // Check for circular references
-    const circular = this.detectCircular(cellId)
-    if (circular) {
-      this.errors.set(cellId, '#CIRCULAR!')
-      this.computedValues.set(cellId, '#CIRCULAR!')
-      return
-    }
-
-    // Evaluate the formula
-    this.evaluateCell(cellId)
   }
 
   /**
    * Gets the raw formula string for a cell.
    */
   getFormula(rowId: string, columnId: string): string | undefined {
-    const cellId = `${rowId}_${columnId}`
+    const cellId = formulaCellKey(rowId, columnId)
     return this.formulas.get(cellId)?.formula
   }
 
@@ -94,7 +117,7 @@ export class FormulaEngine<TData extends RowData = any> {
    * Gets the computed value for a cell.
    */
   getComputedValue(rowId: string, columnId: string): unknown {
-    const cellId = `${rowId}_${columnId}`
+    const cellId = formulaCellKey(rowId, columnId)
     return this.computedValues.get(cellId)
   }
 
@@ -102,7 +125,7 @@ export class FormulaEngine<TData extends RowData = any> {
    * Gets the error message for a cell, if any.
    */
   getError(rowId: string, columnId: string): string | undefined {
-    const cellId = `${rowId}_${columnId}`
+    const cellId = formulaCellKey(rowId, columnId)
     return this.errors.get(cellId)
   }
 
@@ -110,11 +133,18 @@ export class FormulaEngine<TData extends RowData = any> {
    * Evaluates all formulas in dependency order.
    */
   evaluateAll(): void {
-    // Get evaluation order via topological sort
+    this.inputs = this.formulas.size ? this.currentInputs() : []
+    this.errors.clear()
+    this.computedValues.clear()
+    this.referenced.clear()
+    // A1 coordinates may have moved after a data or visibility change.
+    for (const [id, entry] of this.formulas) {
+      this.prepare(id, entry)
+    }
     const order = this.topologicalSort()
 
     for (const cellId of order) {
-      this.evaluateCell(cellId)
+      if (!this.errors.has(cellId)) this.evaluateCell(cellId)
     }
   }
 
@@ -122,65 +152,43 @@ export class FormulaEngine<TData extends RowData = any> {
    * Checks if a cell has a formula.
    */
   hasFormula(rowId: string, columnId: string): boolean {
-    return this.formulas.has(`${rowId}_${columnId}`)
+    return this.formulas.has(formulaCellKey(rowId, columnId))
   }
 
   // -----------------------------------------------------------------------
   // Dependency Extraction
   // -----------------------------------------------------------------------
 
+  private prepare(id: string, entry: FormulaEntry): void {
+    try {
+      entry.dependencies = this.extractDependencies(entry.formula)
+      for (const dep of entry.dependencies) this.referenced.add(dep)
+    } catch (error) {
+      entry.dependencies = []
+      const message = error instanceof Error ? error.message : '#ERROR!'
+      this.errors.set(id, message)
+      this.computedValues.set(id, message)
+    }
+  }
+
   /**
    * Extracts cell IDs that a formula depends on.
    * Converts A1-style references to table cell IDs using the table's rows/columns.
    */
   private extractDependencies(formula: string): string[] {
-    const refs = extractReferences(formula)
     const deps: string[] = []
     const rows = this.table.getCoreRowModel().rows
     const columns = this.table.getVisibleLeafColumns()
 
-    for (const ref of refs) {
+    for (const ref of extractReferences(formula, rows.length, columns.length)) {
       if (ref.row < rows.length && ref.col < columns.length) {
         const row = rows[ref.row]!
         const col = columns[ref.col]!
-        deps.push(`${row.id}_${col.id}`)
+        deps.push(formulaCellKey(row.id, col.id))
       }
     }
 
     return [...new Set(deps)]
-  }
-
-  // -----------------------------------------------------------------------
-  // Circular Reference Detection
-  // -----------------------------------------------------------------------
-
-  /**
-   * Detects if adding/updating a formula for `cellId` creates a circular
-   * dependency. Uses DFS cycle detection.
-   */
-  private detectCircular(startCellId: string): boolean {
-    const visited = new Set<string>()
-    const stack = new Set<string>()
-
-    const hasCycle = (cellId: string): boolean => {
-      if (stack.has(cellId)) return true // Back edge = cycle
-      if (visited.has(cellId)) return false // Already fully explored
-
-      visited.add(cellId)
-      stack.add(cellId)
-
-      const entry = this.formulas.get(cellId)
-      if (entry) {
-        for (const dep of entry.dependencies) {
-          if (hasCycle(dep)) return true
-        }
-      }
-
-      stack.delete(cellId)
-      return false
-    }
-
-    return hasCycle(startCellId)
   }
 
   // -----------------------------------------------------------------------
@@ -202,6 +210,7 @@ export class FormulaEngine<TData extends RowData = any> {
       }
 
       for (const dep of entry.dependencies) {
+        if (!this.formulas.has(dep)) continue
         if (!graph.has(dep)) {
           graph.set(dep, new Set())
         }
@@ -219,27 +228,8 @@ export class FormulaEngine<TData extends RowData = any> {
       }
     }
 
-    // Also add formula cells that have no tracked in-degree
-    for (const cellId of this.formulas.keys()) {
-      if (!inDegree.has(cellId) || inDegree.get(cellId) === 0) {
-        if (!queue.includes(cellId)) {
-          queue.push(cellId)
-        }
-      }
-    }
-
-    const result: string[] = []
-    const processed = new Set<string>()
-
-    while (queue.length > 0) {
-      const cellId = queue.shift()!
-      if (processed.has(cellId)) continue
-      processed.add(cellId)
-
-      if (this.formulas.has(cellId)) {
-        result.push(cellId)
-      }
-
+    for (let i = 0; i < queue.length; i++) {
+      const cellId = queue[i]!
       const dependents = graph.get(cellId)
       if (dependents) {
         for (const dep of dependents) {
@@ -252,14 +242,15 @@ export class FormulaEngine<TData extends RowData = any> {
       }
     }
 
-    // Any remaining formula cells (e.g., circular) that weren't processed
-    for (const cellId of this.formulas.keys()) {
-      if (!processed.has(cellId)) {
-        result.push(cellId)
+    // Remaining nodes participate in a cycle or depend on one.
+    for (const [id, degree] of inDegree) {
+      if (degree > 0) {
+        this.errors.set(id, '#CIRCULAR!')
+        this.computedValues.set(id, '#CIRCULAR!')
       }
     }
 
-    return result
+    return queue
   }
 
   // -----------------------------------------------------------------------
@@ -272,9 +263,6 @@ export class FormulaEngine<TData extends RowData = any> {
   private evaluateCell(cellId: string): void {
     const entry = this.formulas.get(cellId)
     if (!entry) return
-
-    // Check if already marked as circular
-    if (this.errors.get(cellId) === '#CIRCULAR!') return
 
     try {
       const ast = parseFormula(entry.formula)
@@ -291,15 +279,13 @@ export class FormulaEngine<TData extends RowData = any> {
 
       this.computedValues.set(cellId, result)
       this.errors.delete(cellId)
-
-      // Store computed value as pending value so the table can read it
-      this.table.setPendingValue(entry.rowId, entry.columnId, result)
     } catch (error) {
-      const message = error instanceof FormulaError
-        ? error.message
-        : error instanceof Error
-          ? `#ERROR! ${error.message}`
-          : '#ERROR!'
+      const message =
+        error instanceof FormulaError
+          ? error.message
+          : error instanceof Error
+            ? `#ERROR! ${error.message}`
+            : '#ERROR!'
 
       this.errors.set(cellId, message)
       this.computedValues.set(cellId, message)
@@ -326,7 +312,7 @@ export class FormulaEngine<TData extends RowData = any> {
 
     const row = rows[parsed.row]!
     const col = columns[parsed.col]!
-    const cellId = `${row.id}_${col.id}`
+    const cellId = formulaCellKey(row.id, col.id)
 
     // Check if there's a computed formula value for this cell
     if (this.computedValues.has(cellId)) {
@@ -334,7 +320,7 @@ export class FormulaEngine<TData extends RowData = any> {
     }
 
     // Check pending values
-    const pendingValue = this.table.getPendingValue(row.id, col.id)
+    const pendingValue = this.table.getState().editing.pendingValues[row.id]?.[col.id]
     if (pendingValue !== undefined) {
       return pendingValue
     }
@@ -350,7 +336,13 @@ export class FormulaEngine<TData extends RowData = any> {
     const parsed = parseRangeRef(rangeRef)
     if (!parsed) return []
 
-    const cells = expandRange(parsed)
+    const cells = expandRange(
+      clipRange(
+        parsed,
+        this.table.getCoreRowModel().rows.length,
+        this.table.getVisibleLeafColumns().length,
+      ),
+    )
     return cells.map((cell) => {
       const ref = cellRefToString(cell)
       return this.resolveCellRef(ref)

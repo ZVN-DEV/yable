@@ -1,7 +1,11 @@
 // @zvndev/yable-core — Clipboard Feature
 // Copy (Ctrl+C), Cut (Ctrl+X), Paste (Ctrl+V) with configurable delimiters.
 
-import type { RowData, Table, Row, Column, ColumnDefExtensions } from '../types'
+import type { RowData, Table, Row, Column, ColumnDefExtensions, ClipboardOptions } from '../types'
+import { getInteractionRows } from './interactionModel'
+import { normalizeCellRange } from './selection'
+import { spreadsheetField } from './export'
+import { acceptsRangeValue, stageRange } from './undoRedo'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -14,6 +18,7 @@ export interface SerializeOptions {
   rowDelimiter: string
   /** Include column headers as first row. Default: false */
   includeHeaders: boolean
+  raw?: boolean
 }
 
 export interface ParseOptions {
@@ -35,6 +40,7 @@ export function serializeCells<TData extends RowData>(
   rows: Row<TData>[],
   columns: Column<TData, unknown>[],
   options: SerializeOptions,
+  read: (row: Row<TData>, columnId: string) => unknown = (row, id) => row.getValue(id),
 ): string {
   const { delimiter, rowDelimiter, includeHeaders } = options
   const lines: string[] = []
@@ -44,7 +50,7 @@ export function serializeCells<TData extends RowData>(
     const headerLine = columns
       .map((col) => {
         const header = typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id
-        return escapeDelimited(header, delimiter)
+        return spreadsheetField(header, delimiter, options.raw, '"', rowDelimiter)
       })
       .join(delimiter)
     lines.push(headerLine)
@@ -53,8 +59,14 @@ export function serializeCells<TData extends RowData>(
   // Data rows
   for (const row of rows) {
     const cellValues = columns.map((col) => {
-      const value = row.getValue(col.id)
-      return escapeDelimited(formatCellValue(value), delimiter)
+      const value = read(row, col.id)
+      return spreadsheetField(
+        value instanceof Date ? value.toISOString() : value,
+        delimiter,
+        options.raw,
+        '"',
+        rowDelimiter,
+      )
     })
     lines.push(cellValues.join(delimiter))
   }
@@ -73,51 +85,43 @@ export function serializeCells<TData extends RowData>(
 export function parseClipboardText(text: string, options: ParseOptions): string[][] {
   const { delimiter, rowDelimiter } = options
 
-  if (!text || text.trim() === '') return []
-
-  const rows = text.split(rowDelimiter)
-
-  // Remove trailing empty row (common with clipboard)
-  if (rows.length > 0 && rows[rows.length - 1]!.trim() === '') {
-    rows.pop()
-  }
-
-  return rows.map((row) => {
-    // Handle quoted values (e.g., from Excel)
-    const cells: string[] = []
-    let current = ''
-    let inQuotes = false
-
-    for (let i = 0; i < row.length; i++) {
-      const char = row[i]!
-
-      if (inQuotes) {
-        if (char === '"') {
-          // Check for escaped quote
-          if (i + 1 < row.length && row[i + 1] === '"') {
-            current += '"'
-            i++ // Skip next quote
-          } else {
-            inQuotes = false
-          }
-        } else {
-          current += char
-        }
-      } else {
-        if (char === '"') {
-          inQuotes = true
-        } else if (char === delimiter || (delimiter === '\t' && char === '\t')) {
-          cells.push(current)
-          current = ''
-        } else {
-          current += char
-        }
-      }
+  if (!delimiter || !rowDelimiter || !text.trim()) return []
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let quoted = false
+  let start = 0
+  for (let i = 0; i < text.length; ) {
+    const char = text[i]!
+    if (quoted) {
+      if (char !== '"') field += char
+      else if (text[i + 1] === '"') {
+        field += '"'
+        i++
+      } else quoted = false
+      i++
+    } else if (char === '"' && i === start) {
+      quoted = true
+      i++
+    } else if (text.startsWith(delimiter, i)) {
+      row.push(field)
+      field = ''
+      i += delimiter.length
+      start = i
+    } else if (text.startsWith(rowDelimiter, i) || (rowDelimiter === '\n' && char === '\r')) {
+      row.push(field)
+      rows.push(row)
+      row = []
+      field = ''
+      i += rowDelimiter === '\n' && text.startsWith('\r\n', i) ? 2 : rowDelimiter.length
+      start = i
+    } else {
+      field += char
+      i++
     }
-
-    cells.push(current)
-    return cells
-  })
+  }
+  if (row.length || start < text.length) rows.push([...row, field])
+  return rows
 }
 
 // ---------------------------------------------------------------------------
@@ -138,6 +142,8 @@ export function applyCellPaste<TData extends RowData>(
 ): { rowId: string; columnId: string; value: unknown }[] {
   const pastedCells: { rowId: string; columnId: string; value: unknown }[] = []
 
+  if (table.options.enableClipboard === false || table.options.enableCellEditing === false)
+    return pastedCells
   // Find the starting position
   const startRowIndex = rows.findIndex((r) => r.id === targetRowId)
   const startColIndex = columns.findIndex((c) => c.id === targetColumnId)
@@ -160,10 +166,6 @@ export function applyCellPaste<TData extends RowData>(
       const targetCol = columns[targetColIndex]!
       const value = rowData[colOffset]!
 
-      // Check if the column is editable
-      const editable = (targetCol.columnDef as Partial<ColumnDefExtensions<TData>>).editable
-      if (editable === false) continue
-
       // Parse value based on column edit config
       const editConfig = (targetCol.columnDef as Partial<ColumnDefExtensions<TData>>).editConfig
       let parsedValue: unknown = value
@@ -172,14 +174,15 @@ export function applyCellPaste<TData extends RowData>(
         try {
           parsedValue = editConfig.parse(value)
         } catch {
-          parsedValue = value
+          continue
         }
       } else if (editConfig?.type === 'number') {
         const num = Number(value)
-        parsedValue = isNaN(num) ? value : num
+        if (!Number.isFinite(num)) continue
+        parsedValue = value.trim() ? num : ''
       }
 
-      table.setPendingValue(targetRow.id, targetCol.id, parsedValue)
+      if (!acceptsRangeValue(table, targetRow, targetCol, parsedValue)) continue
       pastedCells.push({
         rowId: targetRow.id,
         columnId: targetCol.id,
@@ -188,28 +191,181 @@ export function applyCellPaste<TData extends RowData>(
     }
   }
 
+  stageRange(table, pastedCells)
   return pastedCells
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatCellValue(value: unknown): string {
-  if (value == null) return ''
-  if (value instanceof Date) return value.toISOString()
-  return String(value)
+function settings<TData extends RowData>(table: Table<TData>, options?: ClipboardOptions) {
+  const defaults = table.options.clipboardOptions
+  return {
+    delimiter: options?.delimiter ?? defaults?.delimiter ?? '\t',
+    rowDelimiter: options?.rowDelimiter ?? defaults?.rowDelimiter ?? '\n',
+    includeHeaders: options?.includeHeaders ?? defaults?.includeHeaders ?? false,
+    raw: options?.raw ?? defaults?.raw ?? false,
+  }
 }
 
-function escapeDelimited(value: string, delimiter: string): string {
-  // If the value contains the delimiter, quotes, or newlines, wrap in quotes
-  if (
-    value.includes(delimiter) ||
-    value.includes('"') ||
-    value.includes('\n') ||
-    value.includes('\r')
-  ) {
-    return `"${value.replace(/"/g, '""')}"`
+/** All clipboard gestures prioritize a range, then selected rows, then focus. */
+export function getClipboardTarget<TData extends RowData>(table: Table<TData>) {
+  if (table.options.enableClipboard === false) return
+  const rows = getInteractionRows(table)
+  const columns = table.getVisibleLeafColumns()
+  const range = table.getCellSelectionRange()
+  const state = table.getState()
+  let top = 0,
+    left = 0
+  let selectedRows: Row<TData>[]
+  let selectedColumns = columns
+  if (range) {
+    const bounds = normalizeCellRange(range)
+    top = bounds.top
+    left = bounds.left
+    selectedRows = rows.slice(top, bounds.bottom + 1)
+    selectedColumns = columns.slice(left, bounds.right + 1)
+  } else {
+    selectedRows = rows.filter((row) => state.rowSelection[row.id] === true)
+    if (selectedRows.length) top = rows.indexOf(selectedRows[0]!)
+    else {
+      const focused = table.getFocusedCell()
+      const active = state.editing.activeCell
+      if (!focused && !active) return
+      top = active ? rows.findIndex((row) => row.id === active.rowId) : focused!.rowIndex
+      left = active ? columns.findIndex((col) => col.id === active.columnId) : focused!.columnIndex
+      if (!rows[top] || !columns[left]) return
+      selectedRows = [rows[top]!]
+      selectedColumns = [columns[left]!]
+    }
   }
-  return value
+  if (!selectedRows.length || !selectedColumns.length) return
+  return { rows, columns, top, left, selectedRows, selectedColumns }
+}
+
+/** Snapshot before handing text to the clipboard; only commit a confirmed write. */
+export function prepareClipboardCut<TData extends RowData>(
+  table: Table<TData>,
+  options?: ClipboardOptions,
+) {
+  const target = getClipboardTarget(table)
+  if (!target) return
+  const { selectedRows, selectedColumns } = target
+  const pending = table.getState().editing.pendingValues
+  const cells: { rowId: string; columnId: string; value: unknown }[] = []
+  const text = serializeCells(
+    selectedRows,
+    selectedColumns,
+    settings(table, options),
+    (row, columnId) => {
+      const value = row.getIsGrouped()
+        ? row.getValue(columnId)
+        : table.getCellRenderValue(row.id, columnId)
+      cells.push({ rowId: row.id, columnId, value })
+      return value
+    },
+  )
+  table.events.emit('clipboard:copy', { text, cells: cells.map((cell) => ({ ...cell })) })
+  let committed = false
+  return {
+    text,
+    commit() {
+      if (
+        committed ||
+        !text ||
+        table.options.enableClipboard === false ||
+        table.options.enableCellEditing === false
+      )
+        return
+      committed = true
+      const rows = new Map(getInteractionRows(table).map((row) => [row.id, row]))
+      const columns = new Map(table.getVisibleLeafColumns().map((col) => [col.id, col]))
+      const current = table.getState().editing.pendingValues
+      const cleared = cells.filter(({ rowId, columnId, value }) => {
+        const row = rows.get(rowId)
+        const column = columns.get(columnId)
+        return (
+          row &&
+          column &&
+          Object.is(table.getCellRenderValue(rowId, columnId), value) &&
+          Object.is(current[rowId]?.[columnId], pending[rowId]?.[columnId]) &&
+          acceptsRangeValue(table, row, column, '')
+        )
+      })
+      stageRange(
+        table,
+        cleared.map((cell) => ({ ...cell, value: '' })),
+      )
+      table.events.emit('clipboard:cut', { text, cells: cleared })
+    },
+  }
+}
+
+export function pasteClipboardText<TData extends RowData>(
+  table: Table<TData>,
+  text: string,
+  rowId: string,
+  columnId: string,
+  options?: ClipboardOptions,
+  rows = getInteractionRows(table),
+  columns = table.getVisibleLeafColumns(),
+) {
+  if (table.options.enableClipboard === false || table.options.enableCellEditing === false) return
+  const data = parseClipboardText(text, settings(table, options))
+  if (!data.length) return
+  const cells = applyCellPaste(table, data, rowId, columnId, rows, columns)
+  table.events.emit('clipboard:paste', { text, cells })
+}
+
+/** Pin the destination IDs before an asynchronous clipboard read. */
+export function prepareClipboardPaste<TData extends RowData>(
+  table: Table<TData>,
+  options?: ClipboardOptions,
+) {
+  if (table.options.enableCellEditing === false) return
+  const target = getClipboardTarget(table)
+  if (!target) return
+  // While permissions are pending, retain immutable snapshots, not a copy of
+  // every value in the remaining grid. Validate only the incoming rectangle.
+  const before = table.getState()
+  let consumed = false
+  return (text: string) => {
+    if (
+      consumed ||
+      table.options.enableClipboard === false ||
+      table.options.enableCellEditing === false
+    )
+      return
+    consumed = true
+    const data = parseClipboardText(text, settings(table, options))
+    const now = table.getState()
+    if (!data.length || before.commits.nextOpId !== now.commits.nextOpId) return
+    const availableRows = new Map(getInteractionRows(table).map((row) => [row.id, row]))
+    const availableColumns = new Map(
+      table.getVisibleLeafColumns().map((column) => [column.id, column]),
+    )
+    const rows: Row<TData>[] = []
+    const columns: Column<TData, unknown>[] = []
+    for (let i = 0; i < data.length && i + target.top < target.rows.length; i++) {
+      const original = target.rows[target.top + i]!
+      const row = availableRows.get(original.id)
+      if (!row || original.original !== row.original) return
+      rows.push(row)
+      const draft = before.editing.pendingValues[row.id]
+      const current = now.editing.pendingValues[row.id]
+      for (let j = 0; j < data[i]!.length && j + target.left < target.columns.length; j++) {
+        const { id } = target.columns[target.left + j]!
+        const column = availableColumns.get(id)
+        if (
+          !column ||
+          !Object.is(draft?.[id], current?.[id]) ||
+          Object.prototype.hasOwnProperty.call(draft ?? {}, id) !==
+            Object.prototype.hasOwnProperty.call(current ?? {}, id) ||
+          before.commits.cells[row.id]?.[id] !== now.commits.cells[row.id]?.[id]
+        )
+          return
+        columns[j] = column
+      }
+    }
+    if (!rows.length || !columns.length) return
+    const cells = applyCellPaste(table, data, rows[0]!.id, columns[0]!.id, rows, columns)
+    table.events.emit('clipboard:paste', { text, cells })
+  }
 }
