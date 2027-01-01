@@ -8,6 +8,41 @@ export interface DemoMeta {
 
 export const examples: DemoMeta[] = [
   {
+    slug: 'orders',
+    title: 'Approve held orders',
+    feature: 'Order exception queue',
+    blurb:
+      'Select the ready orders on the first page and approve them together. Order 4813 needs a retry. Assign an owner to release an unassigned order.',
+  },
+  {
+    slug: 'budget',
+    title: 'Revise the Q1 forecast',
+    feature: 'Budget vs. forecast',
+    blurb:
+      'January is closed. Edit February and March or paste two columns of whole dollar amounts into February. Review the difference before saving.',
+  },
+  {
+    slug: 'invoices',
+    title: 'Reconcile vendor invoices',
+    feature: 'Server-side grouping',
+    blurb:
+      'Open Quarry Press, then Mill Paper. Find the invoice that put paper costs $120 over the purchase order and check the reason for the charge.',
+  },
+  {
+    slug: 'receiving',
+    title: 'Check a delivery',
+    feature: 'Mobile receiving list',
+    blurb:
+      'Count the cartons on delivery 804. Save the paper count twice to retry a dropped connection, then check which items arrived short or over.',
+  },
+  {
+    slug: 'audit-log',
+    title: 'Trace order changes',
+    feature: 'Read-only audit log',
+    blurb:
+      'Find the rejected change to order 4813 and compare it with the successful retry. Filter by date and result before exporting the records.',
+  },
+  {
     slug: 'virtualized',
     title: 'Search 34,891 electricity records',
     feature: 'Row virtualization',

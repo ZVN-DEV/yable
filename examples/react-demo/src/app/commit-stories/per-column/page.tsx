@@ -34,9 +34,8 @@ export default function PerColumnStory() {
         rows.map((row) => {
           const mine = patches.filter((p) => p.rowId === row.id)
           if (mine.length === 0) return row
-          const next = { ...row }
-          for (const p of mine) (next as any)[p.columnId] = p.value
-          return next
+          const name = mine.find((p) => p.columnId === 'name' && !p.signal.aborted)
+          return name ? { ...row, name: String(name.value) } : row
         }),
       )
     },
@@ -44,17 +43,13 @@ export default function PerColumnStory() {
   )
 
   const avatarColumnCommit = useMemo(
-    () => async (update: CellPatch<Item, string> | CellPatch<Item, string>[]) => {
-      // The coordinator batches edits by handler, including column overrides.
-      const patches = Array.isArray(update) ? update : [update]
-      setLog((lines) => [...lines, ...patches.map((p) => `avatar.commit: row ${p.rowId}`)])
+    () => async (patch: CellPatch<Item, string>) => {
+      setLog((lines) => [...lines, `avatar.commit: row ${patch.rowId}`])
       await new Promise((r) => setTimeout(r, 1000))
-      setData((rows) =>
-        rows.map((row) => {
-          const patch = patches.find((p) => p.rowId === row.id)
-          return patch ? { ...row, avatar: patch.value } : row
-        }),
-      )
+      if (!patch.signal.aborted)
+        setData((rows) =>
+          rows.map((row) => (row.id === patch.rowId ? { ...row, avatar: patch.value } : row)),
+        )
     },
     [],
   )

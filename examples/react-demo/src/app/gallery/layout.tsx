@@ -12,7 +12,7 @@ import '@zvndev/yable-themes/mono.css'
 export const metadata: Metadata = {
   title: 'React table examples',
   description:
-    'Try five React tables with real tasks, including comparing energy production, checking freight charges and estimating print costs.',
+    'Try React tables for approving orders, revising forecasts, reconciling invoices, receiving deliveries and auditing changes.',
 }
 
 export default function GalleryLayout({ children }: { children: React.ReactNode }) {

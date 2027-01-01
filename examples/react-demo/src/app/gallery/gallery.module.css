@@ -119,6 +119,38 @@
 .stage :global(.yable-pagination) {
   flex-wrap: wrap;
 }
+.stage :global(.yable-toolbar) {
+  padding-block: 0 12px;
+  font-family: inherit;
+}
+.stage :global(.yable-toolbar .yable-global-filter-input) {
+  height: 40px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background-color: white;
+  font-size: 16px;
+}
+.stage :global(.yable-toolbar .yable-global-filter-input)::placeholder,
+.stage :global(.yable-adaptive-card-label) {
+  color: var(--muted);
+}
+.delivery {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.countForm {
+  display: grid;
+  gap: 6px;
+}
+.countForm [role='status'] {
+  font-size: 14px;
+  color: var(--muted);
+}
+.stage :global(.yable-adaptive-card) {
+  border-radius: 3px;
+  box-shadow: none;
+}
 .controls {
   display: flex;
   gap: 12px;
