@@ -3,8 +3,10 @@ packages:
   - 'examples/*'
   - 'apps/*'
 overrides:
-  next: 15.5.18
-  vite: 6.4.3
+  next: 15.5.31
+  vite: 6.4.6
+  # Next otherwise pins an older PostCSS even when the host installs a patched version.
+  'next>postcss': 8.5.35
 allowBuilds:
   esbuild: true
   sharp: true
