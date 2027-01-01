@@ -7,7 +7,7 @@ React bindings for the Yable data table engine.
 ## Installation
 
 ```bash
-npm install @zvndev/yable-core @zvndev/yable-react
+npm install @zvndev/yable-core @zvndev/yable-react @zvndev/yable-themes
 ```
 
 **Peer dependencies:** React 18+ (also works with React 19).
@@ -68,6 +68,12 @@ const table = useTable({
   onSortingChange: setSorting,
 })
 ```
+
+## Customize table controls
+
+Use `TableToolbar` for search, built-in commands or your own actions. Add `FilterBuilder` for nested filters and `useSavedViews` for named layouts. For remote data, use `useServerTable` for flat results or `useServerGroups` for independently paged branches.
+
+See [table controls and data scopes](https://github.com/ZVN-DEV/yable/blob/main/docs/table-controls.md) for examples.
 
 ## Components
 

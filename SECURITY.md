@@ -2,12 +2,7 @@
 
 ## Supported Versions
 
-Yable is pre-1.0 (v0.2.x). Only the latest minor version receives security updates.
-
-| Version | Supported |
-| ------- | --------- |
-| 0.2.x   | Yes       |
-| < 0.2   | No        |
+Each Yable package follows its own pre-1.0 release line. Only the latest minor version of each package receives security updates.
 
 ## Reporting a Vulnerability
 
@@ -32,7 +27,7 @@ We aim to acknowledge reports within 72 hours and provide a remediation plan wit
 In scope:
 
 - `@zvndev/yable-core`, `@zvndev/yable-react`, `@zvndev/yable-vanilla`, `@zvndev/yable-themes`
-- Public demo/docs app under `examples/react-demo`
+- Public demo and docs under `examples/react-demo` and `apps/docs`
 - Rendering, formula evaluation, theme injection, clipboard handling, async commit coordination
 
 Out of scope:
@@ -51,3 +46,10 @@ Yable takes the following precautions by default:
 - **Zero runtime dependencies** in `@zvndev/yable-core`. React and Themes adapters have only peer dependencies.
 
 Consumers are still responsible for validating their own data at the application boundary.
+
+## Protect application data
+
+- Enforce row and field permissions on the server. Hidden columns and disabled actions don't protect records already sent to a browser.
+- Keep the default formula-prefix protection for CSV and clipboard text from outside your application. Use `raw: true` only for trusted values. Test exports in the spreadsheet application your team uses.
+- Namespace saved views and persisted settings by tenant, user and table. Layout is the default. Only opt into storing filters when they contain no sensitive data.
+- Run `pnpm audit --prod` for deployed dependencies and `pnpm audit --dev` for repository tooling. Check the affected dependency path before attributing an advisory to a distributed package.

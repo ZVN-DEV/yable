@@ -2,10 +2,10 @@
   <strong>Yable</strong>
 </p>
 
-<h3 align="center">The only table package you'll ever need.</h3>
+<h3 align="center">A React table you can paste into.</h3>
 
 <p align="center">
-  AG&nbsp;Grid-class features. TanStack-class control. MIT-licensed, no paywall, zero-dependency core.
+  Edit a forecast, approve held orders or reconcile invoices. The grid and the headless TypeScript engine are MIT licensed.
 </p>
 
 <p align="center">
@@ -82,6 +82,7 @@ yarn add @zvndev/yable-core @zvndev/yable-react @zvndev/yable-themes
 ```tsx
 import { createColumnHelper } from '@zvndev/yable-react'
 import { useTable, Table, Pagination, GlobalFilter } from '@zvndev/yable-react'
+import '@zvndev/yable-themes'
 import '@zvndev/yable-themes/default.css'
 
 // 1. Define your data type
@@ -184,7 +185,7 @@ pnpm test:e2e
 
 ### Export & Presentation
 
-- Export -- CSV and JSON formats
+- Export CSV or JSON for the current page, filtered records, selected rows or all loaded records
 - Themes -- design token system with light/dark mode and 100+ CSS custom properties
 - Event system -- cell, row, header click/context menu events
 - ARIA -- built-in accessibility attributes
@@ -196,13 +197,19 @@ pnpm test:e2e
 - [API Reference](./docs/API.md) -- full reference for all public exports
 - [Contributing Guide](./CONTRIBUTING.md) -- how to develop, test, and submit PRs
 
-## Status
+## Build from a working example
 
-Yable is **pre-1.0** but already covers most production grid needs. Current npm line is the `0.7.x` core line, `0.8.x` React line, `0.4.x` themes line, and `0.3.x` vanilla line. Turnkey row grouping with aggregated headers, rendered pivots, tree data with parent-chain filter/sort, animated column drag-to-reorder, 3-state sorting, row/column pinning, row spanning, master/detail, formulas, fill handle, undo/redo controls and shortcuts, clipboard, async commits, row and column virtualization, set/floating filters, and the themed React/vanilla adapters are all shipping. The API may still change before a stable 1.0. Near-term focus:
+These examples use local sample data. Copy the workflow that matches your app:
 
-- 1.0 API stabilization
-- Broader keyboard-navigation coverage
-- Public responsive showcases beyond `/gallery/adaptive` and full-row editing feature labeling
+- [Approve held orders](./examples/react-demo/src/app/gallery/orders/page.tsx): select across pages and retry individual failures.
+- [Revise a forecast](./examples/react-demo/src/app/gallery/budget/page.tsx): preview a paste, undo a range and review changes before saving.
+- [Reconcile invoices](./examples/react-demo/src/app/gallery/invoices/page.tsx): expand server groups, save a view and export matching invoices.
+- [Check a delivery](./examples/react-demo/src/app/gallery/receiving/page.tsx): enter carton counts on a phone and retry without losing the count.
+- [Inspect an audit log](./examples/react-demo/src/app/gallery/audit-log/page.tsx): filter by UTC date and export visible columns.
+
+See [table controls and data scopes](./docs/table-controls.md) for the public APIs and [contributor checks](./CONTRIBUTING.md#running-tests) for browser coverage.
+
+Yable is pre-1.0. Each package has its own release line. Check the [changesets](./.changeset) for unreleased API changes before upgrading from a checkout.
 
 ## License
 
