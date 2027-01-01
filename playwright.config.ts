@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 3217)
 const baseURL = `http://127.0.0.1:${port}`
+const allEngines = Boolean(process.env.CI) || process.env.YABLE_TEST_BROWSERS === 'all'
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,7 +23,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   webServer: {
-    command: `npx --yes pnpm@10.29.3 --filter @zvndev/yable-react-demo exec next dev --hostname 127.0.0.1 --port ${port}`,
+    command: `pnpm --filter @zvndev/yable-react-demo exec next ${process.env.CI ? 'start' : 'dev'} --hostname 127.0.0.1 --port ${port}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
@@ -35,5 +36,11 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    ...(allEngines
+      ? [
+          { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+        ]
+      : []),
   ],
 })

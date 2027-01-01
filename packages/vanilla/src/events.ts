@@ -23,10 +23,21 @@ export function attachEventDelegation<TData extends RowData>(
   root: HTMLElement,
   table: Table<TData>,
   handlers: VanillaEventHandlers,
-  onUpdate: () => void
-): () => void {
+) {
   const abortController = new AbortController()
   const signal = abortController.signal
+  let focusedEditor: HTMLElement | null = null
+
+  // Chromium and WebKit expose BODY as activeElement during change, before blur.
+  // Retain the real target so a synchronous pending-value update cannot detach it.
+  root.addEventListener(
+    'focus',
+    (e) => {
+      const target = e.target as HTMLElement
+      focusedEditor = target.dataset.yableInput !== undefined ? target : null
+    },
+    { signal, capture: true },
+  )
 
   // Click delegation
   root.addEventListener(
@@ -43,7 +54,6 @@ export function attachEventDelegation<TData extends RowData>(
         else if (page === 'prev') table.previousPage()
         else if (page === 'next') table.nextPage()
         else table.setPageIndex(Number(page))
-        onUpdate()
         return
       }
 
@@ -54,7 +64,6 @@ export function attachEventDelegation<TData extends RowData>(
         const column = table.getColumn(columnId)
         if (column) {
           column.toggleSorting()
-          onUpdate()
         }
         handlers['header:click']?.({
           type: 'header:click',
@@ -88,7 +97,7 @@ export function attachEventDelegation<TData extends RowData>(
         })
       }
     },
-    { signal }
+    { signal },
   )
 
   // Double-click delegation
@@ -119,7 +128,7 @@ export function attachEventDelegation<TData extends RowData>(
         })
       }
     },
-    { signal }
+    { signal },
   )
 
   // Input change delegation (forms in cells)
@@ -132,7 +141,7 @@ export function attachEventDelegation<TData extends RowData>(
       if (!columnId || !rowId) return
 
       let value: unknown
-      if (target instanceof HTMLInputElement && (target.type === 'checkbox')) {
+      if (target instanceof HTMLInputElement && target.type === 'checkbox') {
         value = target.checked
       } else if (target instanceof HTMLInputElement && target.type === 'number') {
         value = Number(target.value)
@@ -141,9 +150,8 @@ export function attachEventDelegation<TData extends RowData>(
       }
 
       table.setPendingValue(rowId, columnId, value)
-      onUpdate()
     },
-    { signal }
+    { signal },
   )
 
   // Input blur delegation (commit editing)
@@ -151,16 +159,19 @@ export function attachEventDelegation<TData extends RowData>(
     'blur',
     (e) => {
       const target = e.target as HTMLElement
+      if (target === focusedEditor) focusedEditor = null
       if (target.dataset.yableInput && target.dataset.yableInputRow) {
         // Only commit if we're in click-to-edit mode (not always-editable)
         const editing = table.getState().editing
-        if (editing.activeCell) {
+        if (
+          editing.activeCell?.rowId === target.dataset.yableInputRow &&
+          editing.activeCell.columnId === target.dataset.yableInput
+        ) {
           table.commitEdit()
-          onUpdate()
         }
       }
     },
-    { signal, capture: true }
+    { signal, capture: true },
   )
 
   // Page size select
@@ -170,10 +181,9 @@ export function attachEventDelegation<TData extends RowData>(
       const target = e.target as HTMLSelectElement
       if (target.dataset.yablePagesize !== undefined) {
         table.setPageSize(Number(target.value))
-        onUpdate()
       }
     },
-    { signal }
+    { signal },
   )
 
   // Resize handle delegation
@@ -190,7 +200,6 @@ export function attachEventDelegation<TData extends RowData>(
               const handler = header.getResizeHandler()
               if (handler) {
                 handler(e)
-                onUpdate()
               }
               break
             }
@@ -198,8 +207,16 @@ export function attachEventDelegation<TData extends RowData>(
         }
       }
     },
-    { signal }
+    { signal },
   )
 
-  return () => abortController.abort()
+  return {
+    get focusedEditor() {
+      return focusedEditor
+    },
+    destroy() {
+      focusedEditor = null
+      abortController.abort()
+    },
+  }
 }

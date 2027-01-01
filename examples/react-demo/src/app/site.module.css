@@ -1,0 +1,151 @@
+.header,
+.footer {
+  background: white;
+}
+.bar,
+.links {
+  width: var(--shell);
+  margin: auto;
+  display: flex;
+  align-items: center;
+}
+.header {
+  position: relative;
+  z-index: 10;
+}
+.bar {
+  height: 76px;
+  gap: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+.logo {
+  font-size: 36px;
+  font-weight: 790;
+  letter-spacing: -0.054em;
+  font-stretch: 85%;
+  line-height: 1;
+}
+.navigation {
+  margin-left: auto;
+  display: flex;
+  gap: 32px;
+  align-items: center;
+}
+.navigation a,
+.start,
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 16px;
+  font-weight: 520;
+  letter-spacing: -0.025em;
+}
+.navigation a:hover,
+.navigation a[aria-current],
+.links nav a:hover,
+.links p a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.start {
+  background: var(--ink);
+  color: white;
+  padding: 10px 16px;
+  line-height: 1.25;
+  border-radius: 4px;
+}
+.start:hover {
+  background: #35383b;
+}
+.toggle {
+  display: none;
+}
+.links {
+  border-top: 1px solid var(--rule);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 48px 0 70px;
+  gap: 36px;
+}
+.links nav {
+  display: grid;
+  gap: 9px;
+  font-size: 15px;
+}
+.links p {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.links h2 {
+  font-weight: 630;
+  margin-bottom: 7px;
+}
+@media (max-width: 900px) {
+  .navigation,
+  .bar {
+    gap: 22px;
+  }
+  .links {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 32px 18px;
+  }
+  .links > div {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .links p {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    height: 61px;
+    gap: 14px;
+  }
+  .logo {
+    font-size: 32px;
+  }
+  .toggle {
+    display: flex;
+    width: 30px;
+    height: 44px;
+  }
+  .start {
+    margin-left: auto;
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+  .navigation {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: white;
+    border-block: 1px solid var(--rule);
+    padding: 6px 18px 14px;
+  }
+  .navigation[data-open='true'] {
+    display: grid;
+    gap: 0;
+  }
+  .navigation a {
+    justify-content: space-between;
+    padding: 12px 0;
+    font-size: 20px;
+  }
+  .navigation a + a {
+    border-top: 1px solid var(--rule);
+  }
+  .links {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 36px 0 50px;
+  }
+  .links p {
+    font-size: 13px;
+  }
+}

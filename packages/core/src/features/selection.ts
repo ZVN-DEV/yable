@@ -1,6 +1,7 @@
 // @zvndev/yable-core — Cell range selection helpers
 
 import type { CellRange, KeyboardNavigationCell, RowData, Table } from '../types'
+import { getInteractionRows } from './interactionModel'
 
 export interface NormalizedCellRange {
   top: number
@@ -56,7 +57,7 @@ export function clampCellToTable<TData extends RowData>(
 ): KeyboardNavigationCell | null {
   if (!cell) return null
 
-  const rowCount = table.getRowModel().rows.length
+  const rowCount = getInteractionRows(table).length
   const columnCount = table.getVisibleLeafColumns().length
 
   if (rowCount === 0 || columnCount === 0) return null

@@ -12,9 +12,7 @@ export function renderCellContent<TData extends RowData>(
   const column = cell.column
   const isEditing = cell.getIsEditing()
   const isAlwaysEditable = cell.getIsAlwaysEditable()
-  const cellStatus = table.getCellStatus(cell.row.id, column.id)
-  const overrideValue =
-    cellStatus !== 'idle' ? table.getCellRenderValue(cell.row.id, column.id) : undefined
+  const overrideValue = table.getCellRenderValue(cell.row.id, column.id)
 
   let content: React.ReactNode
   const cellDef = column.columnDef.cell
@@ -30,20 +28,20 @@ export function renderCellContent<TData extends RowData>(
 
   if (configuredEditor !== undefined) {
     content = configuredEditor
-  } else if (typeof cellDef === 'function') {
+  } else if (typeof cellDef === 'function' || (cellType && !(isEditing || isAlwaysEditable))) {
     const ctx = cell.getContext()
-    if (overrideValue !== undefined) {
-      const overriddenCtx = {
-        ...ctx,
-        getValue: () => overrideValue,
-        renderValue: () => overrideValue,
-      }
-      content = (cellDef as CellRenderer<TData>)(overriddenCtx)
-    } else {
-      content = (cellDef as CellRenderer<TData>)(ctx)
-    }
-  } else if (cellType && !(isEditing || isAlwaysEditable)) {
-    content = resolveCellType(cellType, cell.getContext(), column.columnDef.cellTypeProps)
+    const display =
+      overrideValue === undefined
+        ? ctx
+        : {
+            ...ctx,
+            getValue: () => overrideValue,
+            renderValue: () => overrideValue,
+          }
+    content =
+      typeof cellDef === 'function'
+        ? (cellDef as CellRenderer<TData>)(display)
+        : resolveCellType(cellType!, display, column.columnDef.cellTypeProps)
   } else {
     content = (overrideValue !== undefined ? overrideValue : cell.renderValue()) as React.ReactNode
   }

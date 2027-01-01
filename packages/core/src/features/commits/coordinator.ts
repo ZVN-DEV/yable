@@ -35,6 +35,8 @@ export interface CoordinatorOptions {
    * handler; if it returns undefined, the table-level `onCommit` is used.
    */
   resolveColumnCommit?: (columnId: string) => OnCommitFn<RowData> | undefined
+  /** A retry must still satisfy current edit permissions and validation. */
+  canRetry?: (rowId: string, values: Record<string, unknown>) => boolean
   /** Default 'failed'. */
   rowCommitRetryMode?: 'failed' | 'batch'
 }
@@ -57,30 +59,31 @@ function shallowEqualValue(a: unknown, b: unknown): boolean {
   return true
 }
 
-function setCell(
-  slice: CommitsSlice,
-  rowId: string,
-  columnId: string,
-  next: CommitRecord,
-): CommitsSlice {
-  const cells = { ...slice.cells }
-  const row = { ...(cells[rowId] ?? {}) }
-  row[columnId] = next
-  cells[rowId] = row
-  return { ...slice, cells }
+function own<T>(map: Record<string, T> | undefined, key: string): T | undefined {
+  return map && Object.hasOwn(map, key) ? map[key] : undefined
 }
 
-function deleteCell(slice: CommitsSlice, rowId: string, columnId: string): CommitsSlice {
-  if (!slice.cells[rowId]?.[columnId]) return slice
-  const cells = { ...slice.cells }
-  const row = { ...cells[rowId] }
-  delete row[columnId]
-  if (Object.keys(row).length === 0) {
-    delete cells[rowId]
-  } else {
-    cells[rowId] = row
+// One draft per publication. Clone each changed dictionary once and defer
+// pruning until all deletions in the row are complete.
+function draft(slice: CommitsSlice) {
+  let cells = slice.cells
+  const changed = new Set<string>()
+  function row(id: string) {
+    if (!changed.has(id)) {
+      if (cells === slice.cells) cells = Object.assign(Object.create(null), cells)
+      cells[id] = Object.assign(Object.create(null), cells[id])
+      changed.add(id)
+    }
+    return cells[id]!
   }
-  return { ...slice, cells }
+  function finish() {
+    if (cells === slice.cells) return slice
+    for (const id of changed) {
+      if (!Object.keys(cells[id]!).length) delete cells[id]
+    }
+    return { ...slice, cells }
+  }
+  return { row, finish }
 }
 
 // ---------------------------------------------------------------------------
@@ -88,17 +91,12 @@ function deleteCell(slice: CommitsSlice, rowId: string, columnId: string): Commi
 // ---------------------------------------------------------------------------
 
 export function createCommitCoordinator(store: CommitStore, opts: CoordinatorOptions) {
-  /** Allocate the next opId, mutating the slice via store.setSlice. */
-  function allocateOpId(): number {
-    const slice = store.getSlice()
-    const opId = slice.nextOpId
-    store.setSlice({ ...slice, nextOpId: opId + 1 })
-    return opId
-  }
-
+  let nextOpId = store.getSlice().nextOpId
+  // Normalized values bridge successful settlement and the next data refresh.
+  const normalized = new Map<string, Map<string, unknown>>()
   /** Return the live record for a cell, or undefined. */
   function getRecord(rowId: string, columnId: string): CommitRecord | undefined {
-    return store.getSlice().cells[rowId]?.[columnId]
+    return own(own(store.getSlice().cells, rowId), columnId)
   }
 
   /**
@@ -129,133 +127,126 @@ export function createCommitCoordinator(store: CommitStore, opts: CoordinatorOpt
     handler: OnCommitFn<RowData>,
     incoming: Omit<CellPatch, 'signal' | 'row'>[],
   ): Promise<void> {
-    // 1. Allocate one opId per cell. Each cell gets its own AbortController so
-    //    later edits to the same cell can abort the in-flight handler.
-    const opIds = new Map<string, number>() // `${rowId}:${colId}` → opId
-    const controllers = new Map<string, AbortController>()
-    for (const patch of incoming) {
-      // Abort any prior in-flight controller for this cell
-      const prior = getRecord(patch.rowId, patch.columnId)
-      prior?.abortController.abort()
-
-      const opId = allocateOpId()
-      const ctrl = new AbortController()
-      const key = `${patch.rowId}:${patch.columnId}`
-      opIds.set(key, opId)
-      controllers.set(key, ctrl)
-
-      const next: CommitRecord = {
+    const slice = store.getSlice()
+    nextOpId = Math.max(nextOpId, slice.nextOpId)
+    const batchId = opts.rowCommitRetryMode === 'batch' ? nextOpId : undefined
+    const pending = draft(slice)
+    const superseded: AbortController[] = []
+    const operations = incoming.map((patch) => {
+      const { rowId, columnId } = patch
+      const row = pending.row(rowId)
+      const prior = row[columnId]
+      if (prior) superseded.push(prior.abortController)
+      normalized.get(rowId)?.delete(columnId)
+      const record: CommitRecord = {
         status: 'pending',
         pendingValue: patch.value,
         previousValue: patch.previousValue,
-        opId,
-        abortController: ctrl,
+        opId: nextOpId++,
+        batchId,
+        abortController: new AbortController(),
       }
-      store.setSlice(setCell(store.getSlice(), patch.rowId, patch.columnId, next))
-    }
-
-    // 2. Build the patches passed to the consumer (with row + signal).
-    const richPatches: CellPatch[] = incoming.map((p) => {
-      const key = `${p.rowId}:${p.columnId}`
+      row[columnId] = record
       return {
-        rowId: p.rowId,
-        columnId: p.columnId,
-        value: p.value,
-        previousValue: p.previousValue,
-        row: store.getRow(p.rowId) as RowData,
-        signal: controllers.get(key)!.signal,
+        opId: record.opId,
+        patch: {
+          ...patch,
+          row: store.getRow(rowId) as RowData,
+          signal: record.abortController.signal,
+        },
       }
     })
+    store.setSlice({ ...pending.finish(), nextOpId })
+    for (const controller of superseded) controller.abort()
 
-    // 3. Call the handler.
-    let result: CommitResult | undefined
+    let result: CommitResult = undefined
+    let failed = false
     let thrown: unknown
     try {
-      result = (await handler(richPatches)) ?? undefined
+      result = await handler(operations.map(({ patch }) => patch))
     } catch (err) {
+      failed = true
       thrown = err
     }
 
-    // 4. Settle. Drop any cell whose opId no longer matches (it was overwritten
-    //    by a newer dispatch — the newer one owns the cell now).
-    for (const patch of incoming) {
-      const key = `${patch.rowId}:${patch.columnId}`
-      const myOpId = opIds.get(key)!
-      const live = getRecord(patch.rowId, patch.columnId)
-      if (!live || live.opId !== myOpId) continue // stale → drop
+    // Publish all live settlements together; stale handlers own no cells.
+    const current = store.getSlice()
+    const settled = draft(current)
+    const batchErrors = new Map<string, string | undefined>()
+    for (const {
+      patch: { rowId, columnId },
+      opId,
+    } of operations) {
+      const live = own(own(current.cells, rowId), columnId)
+      if (!live || live.opId !== opId) continue
 
-      if (thrown) {
-        // Distinguish CommitError vs generic Error
-        if (thrown instanceof CommitError) {
-          const msg = thrown.cells[patch.rowId]?.[patch.columnId]
-          if (msg) {
-            // This cell is in the error map → mark error
-            store.setSlice(
-              setCell(store.getSlice(), patch.rowId, patch.columnId, {
-                ...live,
-                status: 'error',
-                errorMessage: msg,
-              }),
-            )
-          } else {
-            // This cell was in the batch but not the error map → succeeded
-            store.setSlice(deleteCell(store.getSlice(), patch.rowId, patch.columnId))
-          }
-        } else {
-          const msg = thrown instanceof Error ? thrown.message : String(thrown)
-          store.setSlice(
-            setCell(store.getSlice(), patch.rowId, patch.columnId, {
-              ...live,
-              status: 'error',
-              errorMessage: msg,
-            }),
-          )
+      let message: string | undefined
+      if (thrown instanceof CommitError) {
+        const errors = own(thrown.cells, rowId)
+        message = own(errors, columnId)
+        if (batchId !== undefined && errors && message === undefined) {
+          if (!batchErrors.has(rowId)) batchErrors.set(rowId, Object.values(errors)[0])
+          message = batchErrors.get(rowId)
         }
+      } else if (failed) {
+        message = thrown instanceof Error ? thrown.message : String(thrown)
+      }
+      if (message !== undefined) {
+        settled.row(rowId)[columnId] = { ...live, status: 'error', errorMessage: message }
       } else {
-        // Success — apply optional resolved value, then clear
-        const resolved =
-          result && 'resolved' in result
-            ? result.resolved?.[patch.rowId]?.[patch.columnId]
-            : undefined
-        // Either way clear the entry. Auto-clear sweep handles the case
-        // where the consumer's data store hasn't yet caught up to the
-        // resolved value — it'll noop if pending == saved.
-        void resolved
-        store.setSlice(deleteCell(store.getSlice(), patch.rowId, patch.columnId))
+        const resolved = own(result?.resolved, rowId)
+        if (resolved && Object.prototype.hasOwnProperty.call(resolved, columnId)) {
+          const row = normalized.get(rowId) ?? new Map<string, unknown>()
+          row.set(columnId, resolved[columnId])
+          normalized.set(rowId, row)
+        }
+        delete settled.row(rowId)[columnId]
       }
     }
+    const next = settled.finish()
+    if (next !== current) store.setSlice(next)
   }
 
-  /** Re-dispatch the patch from a single cell's stored record. */
   async function retry(rowId: string, columnId: string): Promise<void> {
     const live = getRecord(rowId, columnId)
     if (!live) return
-    const previousValue = store.getSavedValue(rowId, columnId)
-    await dispatch([
-      {
+    const row = store.getSlice().cells[rowId]!
+    const ids =
+      live.batchId === undefined
+        ? [columnId]
+        : Object.keys(row).filter((id) => row[id]?.batchId === live.batchId)
+    if (
+      opts.canRetry &&
+      !opts.canRetry(rowId, Object.fromEntries(ids.map((id) => [id, row[id]!.pendingValue])))
+    )
+      return
+    await dispatch(
+      ids.map((id) => ({
         rowId,
-        columnId,
-        value: live.pendingValue,
-        previousValue,
-      },
-    ])
+        columnId: id,
+        value: row[id]!.pendingValue,
+        previousValue: store.getSavedValue(rowId, id),
+      })),
+    )
   }
-
   function dismiss(rowId: string, columnId: string): void {
     const live = getRecord(rowId, columnId)
     if (!live) return
+    const next = draft(store.getSlice())
+    delete next.row(rowId)[columnId]
+    store.setSlice(next.finish())
     live.abortController.abort()
-    store.setSlice(deleteCell(store.getSlice(), rowId, columnId))
   }
 
-  function dismissAll(): void {
+  function dismissAll(publish = true): void {
+    normalized.clear()
     const slice = store.getSlice()
+    if (publish) store.setSlice({ ...slice, cells: {} })
     for (const rowId of Object.keys(slice.cells)) {
       for (const colId of Object.keys(slice.cells[rowId]!)) {
         slice.cells[rowId]![colId]!.abortController.abort()
       }
     }
-    store.setSlice({ ...slice, cells: {} })
   }
 
   /**
@@ -264,40 +255,35 @@ export function createCommitCoordinator(store: CommitStore, opts: CoordinatorOpt
    */
   function runAutoClearSweep(): void {
     const slice = store.getSlice()
-    let next = slice
-    let changed = false
+    const changes = draft(slice)
     for (const rowId of Object.keys(slice.cells)) {
       for (const colId of Object.keys(slice.cells[rowId]!)) {
         const rec = slice.cells[rowId]![colId]!
         if (rec.status === 'pending') continue
         const saved = store.getSavedValue(rowId, colId)
         if (shallowEqualValue(rec.pendingValue, saved)) {
-          next = deleteCell(next, rowId, colId)
-          changed = true
+          delete changes.row(rowId)[colId]
         }
       }
     }
-    if (changed) store.setSlice(next)
+    const next = changes.finish()
+    if (next !== slice) store.setSlice(next)
   }
 
   /** GC entries for rows that no longer exist. */
   function runOrphanedGc(): void {
+    normalized.clear()
     const slice = store.getSlice()
-    let next = slice
-    let changed = false
+    let cells = slice.cells
+    const orphaned: AbortController[] = []
     for (const rowId of Object.keys(slice.cells)) {
-      if (!store.rowExists(rowId)) {
-        const cells = { ...next.cells }
-        // Abort all controllers in the orphaned row
-        for (const colId of Object.keys(cells[rowId]!)) {
-          cells[rowId]![colId]!.abortController.abort()
-        }
-        delete cells[rowId]
-        next = { ...next, cells }
-        changed = true
-      }
+      if (store.rowExists(rowId)) continue
+      if (cells === slice.cells) cells = Object.assign(Object.create(null), cells)
+      for (const rec of Object.values(cells[rowId]!)) orphaned.push(rec.abortController)
+      delete cells[rowId]
     }
-    if (changed) store.setSlice(next)
+    if (cells !== slice.cells) store.setSlice({ ...slice, cells })
+    for (const ctrl of orphaned) ctrl.abort()
   }
 
   /**
@@ -307,33 +293,35 @@ export function createCommitCoordinator(store: CommitStore, opts: CoordinatorOpt
    */
   function runConflictDetection(): void {
     const slice = store.getSlice()
-    let next = slice
-    let changed = false
+    const changes = draft(slice)
     for (const rowId of Object.keys(slice.cells)) {
       for (const colId of Object.keys(slice.cells[rowId]!)) {
         const rec = slice.cells[rowId]![colId]!
         if (rec.status === 'pending') continue
         const saved = store.getSavedValue(rowId, colId)
         if (
+          !(rec.status === 'conflict' && shallowEqualValue(rec.conflictWith, saved)) &&
           !shallowEqualValue(rec.previousValue, saved) &&
           !shallowEqualValue(rec.pendingValue, saved)
         ) {
-          next = setCell(next, rowId, colId, {
+          changes.row(rowId)[colId] = {
             ...rec,
             status: 'conflict',
             conflictWith: saved,
-          })
-          changed = true
+          }
         }
       }
     }
-    if (changed) store.setSlice(next)
+    const next = changes.finish()
+    if (next !== slice) store.setSlice(next)
   }
 
   /** Read the merged render value: pending shadows saved when present. */
   function getRenderValue(rowId: string, columnId: string): unknown {
     const rec = getRecord(rowId, columnId)
     if (rec) return rec.pendingValue
+    const row = normalized.get(rowId)
+    if (row?.has(columnId)) return row.get(columnId)
     return store.getSavedValue(rowId, columnId)
   }
 

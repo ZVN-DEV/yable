@@ -17,3 +17,70 @@
   white-space: nowrap;
   border-width: 0;
 }
+
+:root {
+  --ink: #101315;
+  --muted: #5f656b;
+  --paper: #fff;
+  --rule: #dce0e3;
+  --tint: #f5f6f7;
+  --change: #0057dc;
+  --font-display: var(--font-body);
+  --shell: min(1320px, 91vw);
+}
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-body), sans-serif;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: #dceaff;
+  color: var(--ink);
+}
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--change);
+  outline-offset: 3px;
+}
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  :root {
+    --shell: calc(100% - 36px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* The package supplies both an input background and an inline search icon. */
+body .yable-global-filter {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+}
+body .yable-global-filter .yable-global-filter-input {
+  background-image: none;
+  max-width: none;
+}
+body .yable-global-filter .yable-global-filter-icon {
+  color: var(--yable-text-secondary);
+}

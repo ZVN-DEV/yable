@@ -20,7 +20,7 @@ function inferFilterVariant<TData extends RowData>(column: Column<TData, unknown
   const meta = (column.columnDef.meta ?? {}) as { filterVariant?: FilterVariant }
   if (meta.filterVariant) return meta.filterVariant
 
-  const uniqueValues = column.getFacetedUniqueValues()
+  const uniqueValues = column.getFacetedUniqueValues(13)
   if (uniqueValues.size > 0 && uniqueValues.size <= 12) {
     const allValuesSupported = Array.from(uniqueValues.keys()).every(isSetCompatibleValue)
     if (allValuesSupported) return 'set'
@@ -30,13 +30,11 @@ function inferFilterVariant<TData extends RowData>(column: Column<TData, unknown
 }
 
 export function FloatingFilter<TData extends RowData>({ column }: FloatingFilterProps<TData>) {
-  const variant = inferFilterVariant(column)
-
   if (!column.getCanFilter()) {
     return <div style={{ minHeight: 28 }} aria-hidden="true" />
   }
 
-  if (variant === 'set') {
+  if (inferFilterVariant(column) === 'set') {
     return <SetFilter column={column} />
   }
 

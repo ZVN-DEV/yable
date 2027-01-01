@@ -1,5 +1,7 @@
 'use client'
 
+import s from '../commit-stories.module.css'
+
 import { useState, useMemo } from 'react'
 import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
@@ -23,44 +25,46 @@ export default function PerColumnStory() {
 
   const tableOnCommit = useMemo(
     () => async (patches: CellPatch<Item>[]) => {
-      setLog((l) => [...l, `table.onCommit called with ${patches.length} patch(es)`])
+      setLog((l) => [
+        ...l,
+        `table.onCommit: ${patches.length} ${patches.length === 1 ? 'change' : 'changes'}`,
+      ])
       await new Promise((r) => setTimeout(r, 400))
       setData((rows) =>
         rows.map((row) => {
           const mine = patches.filter((p) => p.rowId === row.id)
           if (mine.length === 0) return row
-          const next = { ...row }
-          for (const p of mine) (next as any)[p.columnId] = p.value
-          return next
-        })
+          const name = mine.find((p) => p.columnId === 'name' && !p.signal.aborted)
+          return name ? { ...row, name: String(name.value) } : row
+        }),
       )
     },
-    []
+    [],
   )
 
   const avatarColumnCommit = useMemo(
     () => async (patch: CellPatch<Item, string>) => {
-      setLog((l) => [...l, `avatar.commit called for ${patch.rowId}`])
+      setLog((lines) => [...lines, `avatar.commit: row ${patch.rowId}`])
       await new Promise((r) => setTimeout(r, 1000))
-      setData((rows) =>
-        rows.map((row) =>
-          row.id === patch.rowId ? { ...row, avatar: patch.value } : row
+      if (!patch.signal.aborted)
+        setData((rows) =>
+          rows.map((row) => (row.id === patch.rowId ? { ...row, avatar: patch.value } : row)),
         )
-      )
     },
-    []
+    [],
   )
 
   const columns = useMemo(
     () => [
-      helper.accessor('name', { header: 'Name', editable: true }),
+      helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
       helper.accessor('avatar', {
-        header: 'Avatar (per-column commit)',
+        header: 'Avatar',
         editable: true,
+        editConfig: { type: 'text' },
         commit: avatarColumnCommit,
-      }) as any,
+      }),
     ],
-    [avatarColumnCommit]
+    [avatarColumnCommit],
   )
 
   const table = useTable({
@@ -72,17 +76,15 @@ export default function PerColumnStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Per-column commit override</h1>
+    <main className={s.story}>
+      <h1>Save avatars separately</h1>
       <p>
-        Editing &quot;Name&quot; routes through the table-level <code>onCommit</code>.
-        Editing &quot;Avatar&quot; routes through the column-level{' '}
-        <code>commit</code>. Edit one of each in quick succession to see they fire
-        in parallel.
+        Edit a name, then change the avatar filename. The log shows which edits use the table’s save
+        handler and which use the Avatar column’s handler.
       </p>
       <Table table={table} />
       <pre style={{ marginTop: 16, fontSize: 12 }}>
-        {log.join('\n') || '(no calls yet)'}
+        {log.join('\n') || 'Edit a name or filename to see the save log.'}
       </pre>
     </main>
   )

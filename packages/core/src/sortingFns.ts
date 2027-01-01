@@ -2,58 +2,36 @@
 
 import type { RowData, Row, SortingFn } from './types'
 
+type CompareValues = (a: unknown, b: unknown) => number
+
+// Only built-ins are known to depend on the sort value alone. A custom
+// comparator always receives the original row instances and their methods.
+const valueComparators = new WeakMap<object, CompareValues>()
+function builtin(compare: CompareValues) {
+  function sort<TData extends RowData>(a: Row<TData>, b: Row<TData>, id: string): number {
+    return compare(a.getValue(id), b.getValue(id))
+  }
+  valueComparators.set(sort, compare)
+  return sort
+}
+
+export function getValueComparator<TData extends RowData>(sort: SortingFn<TData>) {
+  return valueComparators.get(sort)
+}
+
+function natural(a: unknown, b: unknown, caseInsensitive = true) {
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime()
+  return compareAlphanumeric(toString(a), toString(b), caseInsensitive)
+}
+
 export const sortingFns = {
-  alphanumeric: <TData extends RowData>(
-    rowA: Row<TData>,
-    rowB: Row<TData>,
-    columnId: string,
-  ): number => {
-    return compareAlphanumeric(toString(rowA.getValue(columnId)), toString(rowB.getValue(columnId)))
-  },
-
-  alphanumericCaseSensitive: <TData extends RowData>(
-    rowA: Row<TData>,
-    rowB: Row<TData>,
-    columnId: string,
-  ): number => {
-    return compareAlphanumeric(
-      toString(rowA.getValue(columnId)),
-      toString(rowB.getValue(columnId)),
-      false,
-    )
-  },
-
-  text: <TData extends RowData>(rowA: Row<TData>, rowB: Row<TData>, columnId: string): number => {
-    const a = toString(rowA.getValue(columnId)).toLowerCase()
-    const b = toString(rowB.getValue(columnId)).toLowerCase()
-    return a.localeCompare(b)
-  },
-
-  textCaseSensitive: <TData extends RowData>(
-    rowA: Row<TData>,
-    rowB: Row<TData>,
-    columnId: string,
-  ): number => {
-    const a = toString(rowA.getValue(columnId))
-    const b = toString(rowB.getValue(columnId))
-    return a.localeCompare(b)
-  },
-
-  datetime: <TData extends RowData>(
-    rowA: Row<TData>,
-    rowB: Row<TData>,
-    columnId: string,
-  ): number => {
-    const a = rowA.getValue<Date | string | number>(columnId)
-    const b = rowB.getValue<Date | string | number>(columnId)
-    return toDate(a).getTime() - toDate(b).getTime()
-  },
-
-  basic: <TData extends RowData>(rowA: Row<TData>, rowB: Row<TData>, columnId: string): number => {
-    const a = rowA.getValue(columnId)
-    const b = rowB.getValue(columnId)
-    return compareBasic(a as number | string, b as number | string)
-  },
+  alphanumeric: builtin(natural),
+  alphanumericCaseSensitive: builtin((a, b) => natural(a, b, false)),
+  text: builtin((a, b) => toString(a).toLowerCase().localeCompare(toString(b).toLowerCase())),
+  textCaseSensitive: builtin((a, b) => toString(a).localeCompare(toString(b))),
+  datetime: builtin((a, b) => toDate(a).getTime() - toDate(b).getTime()),
+  basic: builtin((a, b) => compareBasic(a as number | string, b as number | string)),
 } as const satisfies Record<string, SortingFn<RowData>>
 
 export type BuiltInSortingFn = keyof typeof sortingFns
@@ -69,9 +47,9 @@ function toString(val: unknown): string {
   return String(val)
 }
 
-function toDate(val: Date | string | number): Date {
+function toDate(val: unknown): Date {
   if (val instanceof Date) return val
-  return new Date(val)
+  return new Date(val as string | number)
 }
 
 function compareBasic(a: number | string, b: number | string): number {

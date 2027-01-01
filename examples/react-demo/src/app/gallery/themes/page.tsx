@@ -101,9 +101,8 @@ export default function ThemesDemo() {
         />
       </div>
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        Same table, eight shipped themes. Each is a CSS file of custom properties applied via{' '}
-        <code>className=&quot;yable-theme-{theme}&quot;</code> — plus live <code>striped</code> /{' '}
-        <code>bordered</code> / <code>compact</code> props.
+        To use this theme, import its CSS and set{' '}
+        <code>className=&quot;yable-theme-{theme}&quot;</code> on your table.
       </p>
     </DemoFrame>
   )

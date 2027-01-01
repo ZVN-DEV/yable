@@ -2,7 +2,6 @@
 
 import type {
   RowData,
-  Row,
   RowModel,
   Column,
   ColumnDef,
@@ -15,9 +14,15 @@ import type {
 } from '../types'
 import { resolveColumnId, memo, MAX_ACCESSOR_DEPTH } from '../utils'
 import { resolveSortingFn, resolveFilterFn } from './resolvers'
+import { rowPassesFilters } from '../features/filtering'
 import { sortingFns } from '../sortingFns'
 import { filterFns } from '../filterFns'
 import { aggregationFns } from '../aggregationFns'
+
+// A column can be rebuilt from new definitions while a sizing allocation
+// remains active. Keep that transient allocation with the table, not in
+// persisted columnSizing or a mutable column definition.
+const stretchSizes = new WeakMap<object, Map<string, number>>()
 
 // ---------------------------------------------------------------------------
 // Helper: safely access ColumnDefExtensions properties from a ColumnDef union
@@ -47,70 +52,119 @@ export function createColumn<TData extends RowData, TValue = unknown>(
   // when a column def has invalid min/max bounds.
   let warnedInvalidSizeBounds = false
 
-  const getFacetedRowModel = (): RowModel<TData> => {
-    const coreModel = table.getCoreRowModel()
-    if (table.options.manualFiltering) return coreModel
-
-    const columnFilters = table.getState().columnFilters.filter((filter) => filter.id !== id)
-    const globalFilter = table.getState().globalFilter
-
-    if (columnFilters.length === 0 && !globalFilter) return coreModel
-
-    let filtered = coreModel.rows
-
-    for (const filter of columnFilters) {
-      const filterColumn = table.getColumn(filter.id)
-      if (!filterColumn) continue
-
-      filtered = filtered.filter((row: Row<TData>) => {
-        const filterFn = filterColumn.getFilterFn()
-
-        if (filterFn) {
-          try {
-            return filterFn(row, filter.id, filter.value, () => {})
-          } catch (err) {
-            console.error(
-              `[yable E010] filterFn threw for column "${filter.id}", row "${row.id}":`,
-              err,
-            )
-            return true
-          }
+  // Keep factories lazy: columns are built before the table's row pipeline
+  // is fully wired. Their returned getters own any custom data dependencies.
+  function facetGetter<T>(
+    factory: () => ((table: Table<TData>, id: string) => () => T) | undefined,
+    fallback: () => T,
+  ) {
+    const provider = memo(
+      () => [factory()],
+      () => {
+        try {
+          return factory()?.(table, id)
+        } catch (error) {
+          console.error('[yable] Facet factory failed for', id, error)
+          return undefined
         }
-
-        const value = row.getValue(filter.id)
-        if (Array.isArray(filter.value)) {
-          return filter.value.some((candidate) => value === candidate)
+      },
+    )
+    return () => {
+      const getter = provider()
+      if (getter) {
+        try {
+          return getter()
+        } catch (error) {
+          console.error('[yable] Facet getter failed for', id, error)
         }
-
-        return String(value ?? '')
-          .toLowerCase()
-          .includes(String(filter.value ?? '').toLowerCase())
-      })
-    }
-
-    if (globalFilter) {
-      const searchStr = String(globalFilter).toLowerCase()
-      filtered = filtered.filter((row: Row<TData>) => {
-        return table.getAllLeafColumns().some((candidateColumn: Column<TData, unknown>) => {
-          const value = row.getValue(candidateColumn.id)
-          return String(value ?? '')
-            .toLowerCase()
-            .includes(searchStr)
-        })
-      })
-    }
-
-    const rowsById: Record<string, Row<TData>> = {}
-    for (const row of filtered) {
-      rowsById[row.id] = row
-    }
-
-    return {
-      rows: filtered,
-      flatRows: filtered,
-      rowsById,
+      }
+      return fallback()
     }
   }
+
+  const getFacetedRowModel = facetGetter(
+    () => table.options.getFacetedRowModel,
+    memo(
+      () => {
+        const state = table.getState()
+        const opts = table.options
+        return [
+          table.getCoreRowModel(),
+          opts.columns,
+          opts.defaultColumnDef,
+          opts.manualFiltering,
+          opts.enableFilters,
+          opts.enableColumnFilters,
+          opts.enableGlobalFilter,
+          opts.filterFns,
+          opts.globalFilterFn,
+          opts.getColumnCanGlobalFilter,
+          state.globalFilter,
+          ...state.columnFilters
+            .filter((filter) => filter.id !== id)
+            .flatMap((filter) => [filter.id, filter.value]),
+        ]
+      },
+      (coreModel: RowModel<TData>): RowModel<TData> => {
+        if (table.options.manualFiltering || table.options.enableFilters === false) return coreModel
+        const state = table.getState()
+        const filters = state.columnFilters.filter((filter) => filter.id !== id)
+        if (!filters.length && !state.globalFilter) return coreModel
+        const rows = coreModel.rows.filter((row) =>
+          rowPassesFilters(table, row, filters, state.globalFilter),
+        )
+        return {
+          rows,
+          flatRows: rows,
+          rowsById: Object.fromEntries(rows.map((row) => [row.id, row])),
+        }
+      },
+    ),
+  )
+
+  const collectUnique = (model: RowModel<TData>, limit = Infinity) => {
+    const values = new Map<unknown, number>()
+    for (const row of model.rows) {
+      const value = row.getValue(id)
+      for (const item of Array.isArray(value) ? value : [value]) {
+        values.set(item, (values.get(item) ?? 0) + 1)
+        if (values.size >= limit) return values
+      }
+    }
+    return values
+  }
+  // Keep bounded inference separate from complete counts for set filters.
+  let sample: { model: RowModel<TData>; limit: number; values: Map<unknown, number> } | undefined
+  const getUnique = facetGetter(
+    () => table.options.getFacetedUniqueValues,
+    memo(
+      () => [getFacetedRowModel()],
+      (model: RowModel<TData>) => {
+        // Fewer than the requested number means inference already read every row.
+        if (sample?.model === model && sample.values.size < sample.limit) return sample.values
+        return collectUnique(model)
+      },
+    ),
+  )
+  const getMinMax = facetGetter(
+    () => table.options.getFacetedMinMaxValues,
+    memo(
+      () => [getFacetedRowModel()],
+      (model: RowModel<TData>): [number, number] | undefined => {
+        let min = Infinity
+        let max = -Infinity
+        for (const row of model.rows) {
+          const value = row.getValue(id)
+          if (value == null) continue
+          const numeric = Number(value)
+          if (!Number.isFinite(numeric)) continue
+          min = Math.min(min, numeric)
+          max = Math.max(max, numeric)
+        }
+        return min === Infinity ? undefined : [min, max]
+      },
+    ),
+  )
 
   const column: Column<TData, TValue> = {
     id,
@@ -120,7 +174,14 @@ export function createColumn<TData extends RowData, TValue = unknown>(
     columns: [],
     accessorFn: undefined,
 
-    // Gets populated by features via createColumn hooks
+    _setStretchSize: (size) => {
+      if (size === undefined) {
+        stretchSizes.get(table)?.delete(id)
+      } else {
+        if (!stretchSizes.has(table)) stretchSizes.set(table, new Map())
+        stretchSizes.get(table)!.set(id, size)
+      }
+    },
     getSize: () => {
       const state = table.getState()
       const sizing = state.columnSizing?.[id]
@@ -129,11 +190,9 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       const min = ext.minSize
       const max = ext.maxSize
 
-      // A user-set width may render up to `resizeMaxSize` (defaults to `maxSize`).
-      // Auto/stretch widths are already clamped to `maxSize` upstream (in
-      // `computeAutoColumnWidths`), so raising this render ceiling only affects
-      // widths a human dragged — it never lets auto-sizing exceed `maxSize`.
-      const resizeMax = typeof ext.resizeMaxSize === 'number' ? ext.resizeMaxSize : max
+      // Only the exact auto-layout allocation may exceed the manual cap.
+      const stretched = sizing !== undefined && sizing === stretchSizes.get(table)?.get(id)
+      const resizeMax = stretched ? undefined : (ext.resizeMaxSize ?? max)
 
       // Validate bounds: if a user accidentally sets minSize > maxSize the
       // resulting clamp would silently flip the size. Warn once and resolve
@@ -222,16 +281,13 @@ export function createColumn<TData extends RowData, TValue = unknown>(
     },
     getNextSortingOrder: () => {
       const current = column.getIsSorted()
-      if (!current) return 'asc'
-      if (current === 'asc') return 'desc'
-      return false
+      const first = column.getAutoSortDir()
+      if (!current) return first
+      if (current === first) return first === 'asc' ? 'desc' : 'asc'
+      return table.options.enableSortingRemoval ? false : first
     },
-    getCanSort: () => {
-      return ext.enableSorting !== false
-    },
-    getCanMultiSort: () => {
-      return true
-    },
+    getCanSort: () => ext.enableSorting !== false && table.options.enableSorting !== false,
+    getCanMultiSort: () => column.getCanSort() && table.options.enableMultiSort !== false,
     getSortIndex: () => {
       const sorting = table.getState().sorting
       return sorting?.findIndex((s) => s.id === id) ?? -1
@@ -255,51 +311,45 @@ export function createColumn<TData extends RowData, TValue = unknown>(
     },
 
     getAutoSortDir: () => {
-      return 'asc'
+      return (ext.sortDescFirst ?? table.options.sortDescFirst) ? 'desc' : 'asc'
     },
     clearSorting: () => {
+      if (!column.getCanSort()) return
       table.setSorting((old) => old.filter((s) => s.id !== id))
     },
     toggleSorting: (desc?: boolean, isMulti?: boolean) => {
-      // Header-click path (no explicit direction, single-sort): cycle through
-      // the 3-state order none -> asc -> desc -> (removed | back to asc).
-      // Removal on the final step is gated by `enableSortingRemoval`; when it is
-      // falsy the column toggles between asc and desc only. Explicit-desc and
-      // multi-sort callers keep their existing set/append semantics below.
-      if (desc === undefined && !isMulti) {
-        table.setSorting((old) => {
-          const existing = old.find((s) => s.id === id)
-          if (!existing) return [{ id, desc: false }]
-          if (!existing.desc) return [{ id, desc: true }]
-          if (table.options.enableSortingRemoval) {
-            return old.filter((s) => s.id !== id)
-          }
-          return [{ id, desc: false }]
-        })
-        return
-      }
-
+      if (!column.getCanSort()) return
+      const multi = isMulti && column.getCanMultiSort()
+      const firstDesc = column.getAutoSortDir() === 'desc'
       table.setSorting((old) => {
         const existing = old.find((s) => s.id === id)
-        const resolvedDesc = desc ?? (existing ? !existing.desc : false)
-
-        if (isMulti) {
-          if (existing) {
-            return old.map((s) => (s.id === id ? { ...s, desc: resolvedDesc } : s))
-          }
-          return [...old, { id, desc: resolvedDesc }]
+        if (
+          desc === undefined &&
+          existing &&
+          existing.desc !== firstDesc &&
+          !multi &&
+          table.options.enableSortingRemoval
+        ) {
+          return old.filter((s) => s.id !== id)
         }
-
-        return [{ id, desc: resolvedDesc }]
+        const sort = { id, desc: desc ?? (existing ? !existing.desc : firstDesc) }
+        if (!multi) return [sort]
+        if (existing) return old.map((s) => (s.id === id ? sort : s))
+        const limit = Math.max(1, table.options.maxMultiSortColCount ?? Infinity)
+        return [...old, sort].slice(-limit)
       })
     },
     getToggleSortingHandler: () => {
       if (!column.getCanSort()) return undefined
       return (e: unknown) => {
-        const isMulti =
-          e && typeof e === 'object' && 'shiftKey' in e
-            ? !!(e as { shiftKey: boolean }).shiftKey
-            : false
+        let isMulti = false
+        try {
+          isMulti =
+            table.options.isMultiSortEvent?.(e) ??
+            !!(e && typeof e === 'object' && 'shiftKey' in e && e.shiftKey)
+        } catch (error) {
+          console.error('[yable] isMultiSortEvent failed', error)
+        }
         column.toggleSorting(undefined, isMulti)
       }
     },
@@ -314,6 +364,7 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       return filters?.find((f) => f.id === id)?.value
     },
     setFilterValue: (value: unknown) => {
+      if (!column.getCanFilter()) return
       table.setColumnFilters((old) => {
         const existing = old.find((f) => f.id === id)
         if (existing) {
@@ -327,10 +378,25 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       })
     },
     getCanFilter: () => {
-      return ext.enableColumnFilter !== false
+      return (
+        ext.enableColumnFilter !== false &&
+        table.options.enableFilters !== false &&
+        table.options.enableColumnFilters !== false
+      )
     },
     getCanGlobalFilter: () => {
-      return ext.enableGlobalFilter !== false
+      if (
+        ext.enableGlobalFilter === false ||
+        table.options.enableFilters === false ||
+        table.options.enableGlobalFilter === false
+      )
+        return false
+      try {
+        return table.options.getColumnCanGlobalFilter?.(column as Column<TData, unknown>) ?? true
+      } catch (error) {
+        console.error('[yable] getColumnCanGlobalFilter failed for', id, error)
+        return false
+      }
     },
 
     // T1-04: Wire filterFn from column def
@@ -357,7 +423,7 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       return visibility?.[id] !== false
     },
     getCanHide: () => {
-      return ext.enableHiding !== false
+      return !ext.lockVisible && ext.enableHiding !== false && table.options.enableHiding !== false
     },
     toggleVisibility: (value?: boolean) => {
       const resolved = value ?? !column.getIsVisible()
@@ -365,7 +431,7 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       // If hiding (resolved === false), check guards
       if (resolved === false) {
         // lockVisible: column-level lock prevents hiding
-        if (ext.lockVisible) return
+        if (!column.getCanHide()) return
 
         // suppressDragHidesColumns: prevent hiding during active column drag
         // Default is true when not explicitly set
@@ -392,9 +458,10 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       return false
     },
     getCanPin: () => {
-      return ext.enablePinning !== false
+      return ext.enablePinning !== false && table.options.enableColumnPinning !== false
     },
     pin: (position: ColumnPinningPosition) => {
+      if (!column.getCanPin()) return
       table.setColumnPinning((old) => {
         const left = (old.left ?? []).filter((c) => c !== id)
         const right = (old.right ?? []).filter((c) => c !== id)
@@ -413,12 +480,13 @@ export function createColumn<TData extends RowData, TValue = unknown>(
 
     // Resizing
     getCanResize: () => {
-      return ext.enableResizing !== false
+      return ext.enableResizing !== false && table.options.enableColumnResizing !== false
     },
     getIsResizing: () => {
       return table.getState().columnSizingInfo?.isResizingColumn === id
     },
     resetSize: () => {
+      if (!column.getCanResize()) return
       table.setColumnSizing((old) => {
         const next = { ...old }
         delete next[id]
@@ -437,38 +505,16 @@ export function createColumn<TData extends RowData, TValue = unknown>(
 
     // Faceting
     getFacetedRowModel,
-    getFacetedUniqueValues: () => {
-      const facetedRows = getFacetedRowModel().rows
-      const values = new Map<unknown, number>()
-
-      for (const row of facetedRows) {
-        const value = row.getValue(id)
-        if (Array.isArray(value)) {
-          for (const item of value) {
-            values.set(item, (values.get(item) ?? 0) + 1)
-          }
-          continue
-        }
-        values.set(value, (values.get(value) ?? 0) + 1)
+    getFacetedUniqueValues: (limit?: number) => {
+      if (limit === undefined || table.options.getFacetedUniqueValues) return getUnique()
+      if (limit <= 0) return new Map()
+      const model = getFacetedRowModel()
+      if (sample?.model !== model || sample.limit !== limit) {
+        sample = { model, limit, values: collectUnique(model, limit) }
       }
-
-      return values
+      return sample.values
     },
-    getFacetedMinMaxValues: () => {
-      const facetedRows = getFacetedRowModel().rows
-      let min: number | undefined
-      let max: number | undefined
-
-      for (const row of facetedRows) {
-        const value = row.getValue<number | string>(id)
-        const numeric = typeof value === 'number' ? value : Number(value)
-        if (!Number.isFinite(numeric)) continue
-        min = min == null ? numeric : Math.min(min, numeric)
-        max = max == null ? numeric : Math.max(max, numeric)
-      }
-
-      return min == null || max == null ? undefined : [min, max]
-    },
+    getFacetedMinMaxValues: getMinMax,
 
     // Grouping
     getIsGrouped: () => {
@@ -478,9 +524,10 @@ export function createColumn<TData extends RowData, TValue = unknown>(
       return table.getState().grouping?.indexOf(id) ?? -1
     },
     getCanGroup: () => {
-      return ext.enableGrouping !== false
+      return ext.enableGrouping !== false && table.options.enableGrouping !== false
     },
     toggleGrouping: () => {
+      if (!column.getCanGroup()) return
       table.setGrouping((old) => {
         if (old.includes(id)) return old.filter((g) => g !== id)
         return [...old, id]

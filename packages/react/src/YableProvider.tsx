@@ -76,6 +76,7 @@ export function YableProvider({
   children,
   config,
   tableProfile,
+  tableProps: nestedProps,
   defaultColumnDef,
   striped,
   stickyHeader,
@@ -94,8 +95,8 @@ export function YableProvider({
   direction?: 'ltr' | 'rtl'
   ariaLabel?: string
 }) {
-  // Build tableProps from flat props — only include keys that were actually passed
-  const tableProps: YableDefaults['tableProps'] = {}
+  // Explicit table props > profile > flat provider props > nested defaults.
+  const tableProps: YableDefaults['tableProps'] = { ...nestedProps }
   if (striped !== undefined) tableProps.striped = striped
   if (stickyHeader !== undefined) tableProps.stickyHeader = stickyHeader
   if (bordered !== undefined) tableProps.bordered = bordered

@@ -4,6 +4,7 @@ import React, { useMemo, useState, useCallback, useRef, useEffect, useId } from 
 import {
   createTable,
   generatePivotColumnDefs,
+  getInteractionRows,
   getPivotRowModel as buildPivotRowModel,
   type ColumnDef,
   type HeaderGroup,
@@ -28,6 +29,7 @@ import { StatusBar } from './StatusBar'
 import { Sidebar } from './Sidebar'
 import { ContextMenu } from './ContextMenu'
 import { useContextMenu } from '../hooks/useContextMenu'
+import { useClipboard } from '../hooks/useClipboard'
 import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation'
 import { useColumnVirtualization } from '../hooks/useColumnVirtualization'
 import { useFillHandle } from '../hooks/useFillHandle'
@@ -58,6 +60,7 @@ export function Table<TData extends RowData>({
   config,
   configProfile,
   clickableRows,
+  contextMenuItems,
   footer,
   loading,
   loadingComponent,
@@ -234,6 +237,7 @@ export function Table<TData extends RowData>({
 
   const contextMenu = useContextMenu()
   useKeyboardNavigation(baseTable, { containerRef })
+  useClipboard(baseTable, { containerRef, enabled: baseTable.options.enableClipboard === true })
 
   // Fill handle drag tracking — provides the mousedown handler the focused
   // cell's FillHandle corner attaches to. Inert unless `enableFillHandle` is set.
@@ -301,14 +305,23 @@ export function Table<TData extends RowData>({
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
+      if (contextMenuItems === false || e.defaultPrevented) return
       e.preventDefault()
       // Resolve the right-clicked column from the nearest header/cell so the
       // menu's sort actions operate on the column under the cursor.
       const targetEl = (e.target as HTMLElement | null)?.closest?.('[data-column-id]')
       const targetColumnId = targetEl?.getAttribute('data-column-id') ?? undefined
+      if (targetEl?.matches('[data-row-index][data-column-index]')) {
+        const rowIndex = Number(targetEl.getAttribute('data-row-index'))
+        const columnIndex = Number(targetEl.getAttribute('data-column-index'))
+        if (!baseTable.getIsCellSelected(rowIndex, columnIndex)) {
+          if (baseTable.getCellSelectionRange()) baseTable.clearCellSelection()
+          baseTable.setFocusedCell({ rowIndex, columnIndex })
+        }
+      }
       contextMenu.open(e.clientX, e.clientY, baseTable, targetColumnId)
     },
-    [baseTable, contextMenu],
+    [baseTable, contextMenu, contextMenuItems],
   )
 
   const visibleLeafColumns = renderTable.getVisibleLeafColumns()
@@ -371,7 +384,7 @@ export function Table<TData extends RowData>({
       return {
         width: columnVirtualState.visibleWidth,
         minWidth: columnVirtualState.visibleWidth,
-        marginLeft: columnVirtualState.startOffset,
+        marginInlineStart: columnVirtualState.startOffset,
         tableLayout: 'fixed',
       }
     }
@@ -395,7 +408,9 @@ export function Table<TData extends RowData>({
       {colgroup}
       <TableHeader table={renderTable} floatingFilters={resolvedFloatingFilters} />
       <TableBody
-        table={renderTable}
+        table={baseTable}
+        columnStart={columnVirtualState.startIndex}
+        columnEnd={columnVirtualState.endIndex}
         clickableRows={resolvedClickableRows}
         colgroup={colgroup}
         onFillHandleMouseDown={onFillHandleMouseDown}
@@ -442,16 +457,21 @@ export function Table<TData extends RowData>({
         dir={direction}
         role="grid"
         aria-label={ariaLabel ?? 'Data table'}
-        aria-rowcount={baseTable.getRowModel().rows.length}
+        aria-rowcount={getInteractionRows(baseTable).length}
         aria-colcount={baseTable.getVisibleLeafColumns().length}
         onContextMenu={handleContextMenu}
         {...rest}
       >
         {wrapStyleCss ? <style dangerouslySetInnerHTML={{ __html: wrapStyleCss }} /> : null}
-        <div className="yable-main" ref={mainRef}>
+        <div
+          className="yable-main"
+          ref={mainRef}
+          tabIndex={baseTable.options.enableKeyboardNavigation === false ? undefined : -1}
+        >
           {showColumnVirtualizationShell && !adaptiveLayoutActive ? (
             <div
               ref={horizontalScrollRef}
+              tabIndex={baseTable.options.enableKeyboardNavigation === false ? undefined : -1}
               className="yable-horizontal-scroll-container"
               style={{
                 overflowX: 'auto',
@@ -545,8 +565,9 @@ export function Table<TData extends RowData>({
 
         {children}
 
-        {contextMenu.isOpen && (
+        {contextMenu.isOpen && contextMenuItems !== false && (
           <ContextMenu
+            customItems={contextMenuItems}
             x={contextMenu.x}
             y={contextMenu.y}
             onClose={contextMenu.close}

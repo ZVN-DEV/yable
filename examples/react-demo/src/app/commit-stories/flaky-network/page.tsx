@@ -1,11 +1,9 @@
 'use client'
 
+import s from '../commit-stories.module.css'
+
 import { useState, useMemo } from 'react'
-import {
-  useTable,
-  Table,
-  createColumnHelper,
-} from '@zvndev/yable-react'
+import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
 
 interface Item {
@@ -24,9 +22,9 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('email', { header: 'Email', editable: true }),
-  helper.accessor('role', { header: 'Role', editable: true }),
+  helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('email', { header: 'Email', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('role', { header: 'Role', editable: true, editConfig: { type: 'text' } }),
 ]
 
 export default function FlakyNetworkStory() {
@@ -48,10 +46,10 @@ export default function FlakyNetworkStory() {
             ;(next as any)[p.columnId] = p.value
           }
           return next
-        })
+        }),
       )
     },
-    []
+    [],
   )
 
   const table = useTable({
@@ -63,11 +61,11 @@ export default function FlakyNetworkStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Flaky network — 50% failure rate</h1>
+    <main className={s.story}>
+      <h1>Retry a failed save</h1>
       <p>
-        Click a cell, type a new value, press Enter. Half the time it will succeed
-        (cell clears), half the time it will go red. Click ↻ to retry, × to dismiss.
+        Edit an email address and press Enter. The simulated server rejects half of all requests at
+        random. If the save fails, use ↻ to retry or × to dismiss the error.
       </p>
       <Table table={table} />
     </main>

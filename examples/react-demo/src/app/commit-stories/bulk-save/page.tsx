@@ -1,5 +1,7 @@
 'use client'
 
+import s from '../commit-stories.module.css'
+
 import { useState, useMemo } from 'react'
 import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
@@ -19,9 +21,24 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('email', { header: 'Email', editable: true }),
-  helper.accessor('role', { header: 'Role', editable: true }),
+  helper.accessor('name', {
+    header: 'Name',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
+  helper.accessor('email', {
+    header: 'Email',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
+  helper.accessor('role', {
+    header: 'Role',
+    editable: true,
+    editConfig: { type: 'text' },
+    meta: { alwaysEditable: true },
+  }),
 ]
 
 export default function BulkSaveStory() {
@@ -37,10 +54,10 @@ export default function BulkSaveStory() {
           const next = { ...row }
           for (const p of mine) (next as any)[p.columnId] = p.value
           return next
-        })
+        }),
       )
     },
-    []
+    [],
   )
 
   const table = useTable({
@@ -53,11 +70,10 @@ export default function BulkSaveStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Bulk save (autoCommit: false)</h1>
+    <main className={s.story}>
+      <h1>Save several edits together</h1>
       <p>
-        Edit several cells. Nothing commits until you click &quot;Save all&quot;.
-        Pending values stay on screen as draft state.
+        Edit a few cells, then choose Save all. Until then, those changes are drafts in this table.
       </p>
       <button
         type="button"

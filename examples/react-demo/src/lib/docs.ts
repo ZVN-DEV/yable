@@ -45,12 +45,7 @@ function slugify(text: string, slugger = new GithubSlugger()): string {
  * written in the source markdown and are replaced by an auto-generated
  * section list on the doc overview page.
  */
-function parseDoc(
-  slug: string,
-  file: string,
-  label: string,
-  description: string
-): Doc {
+function parseDoc(slug: string, file: string, label: string, description: string): Doc {
   const source = fs.readFileSync(path.join(DOCS_DIR, file), 'utf8')
   const lines = source.split('\n')
 
@@ -140,34 +135,31 @@ const DOC_REGISTRY = [
     slug: 'quickstart',
     file: 'quickstart.md',
     label: 'Quickstart',
-    description:
-      'Get from zero to a fully interactive Yable data table in 11 steps.',
+    description: 'Build a React table with sorting, filters and editable cells.',
   },
   {
     slug: 'features',
     file: 'features.md',
     label: 'Features',
     description:
-      'Full feature reference — sorting, filtering, editing, pivot tables, formulas, and more.',
+      'Find the options and examples for a feature, such as undo, pivot tables or keyboard navigation.',
   },
   {
     slug: 'api',
     file: 'api.md',
     label: 'API reference',
-    description:
-      'Complete API surface: table options, instance methods, built-ins, and types.',
+    description: 'Look up the types, options and methods available in the core package.',
   },
   {
     slug: 'async-commits',
     file: 'async-commits.md',
     label: 'Async commits',
-    description:
-      'Optimistic-commit design for saving cell edits to a backend with auto retry and conflict handling.',
+    description: 'Save edits to your API, retry failed requests and resolve conflicting changes.',
   },
 ] as const
 
 export const DOCS: Doc[] = DOC_REGISTRY.map((meta) =>
-  parseDoc(meta.slug, meta.file, meta.label, meta.description)
+  parseDoc(meta.slug, meta.file, meta.label, meta.description),
 )
 
 export function getDoc(slug: string): Doc | undefined {
@@ -176,7 +168,7 @@ export function getDoc(slug: string): Doc | undefined {
 
 export function getSection(
   docSlug: string,
-  sectionSlug: string
+  sectionSlug: string,
 ): { doc: Doc; section: Section; index: number } | undefined {
   const doc = getDoc(docSlug)
   if (!doc) return undefined
@@ -226,9 +218,7 @@ export function rewriteMarkdownLink(href: string | undefined): string | undefine
     if (fragment) {
       const bareFragment = fragment.slice(1)
       const sectionHit = doc.sections.find(
-        (s) =>
-          s.slug === bareFragment ||
-          s.headings.some((h) => h.slug === bareFragment)
+        (s) => s.slug === bareFragment || s.headings.some((h) => h.slug === bareFragment),
       )
       if (sectionHit && sectionHit.slug === bareFragment) {
         return `/docs/${docSlug}/${sectionHit.slug}`

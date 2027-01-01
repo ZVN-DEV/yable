@@ -69,14 +69,12 @@ export default function OrgDemo() {
           Collapse all
         </button>
         <span className={s.statPill}>
-          <b>{rows.length}</b> nodes · 5 levels deep
+          <b>{rows.length}</b> positions
         </span>
       </div>
       <Table table={table} className="yable-theme-forest" />
       <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        Hierarchy comes from <code>treeData</code> + <code>getDataPath</code>; the chevron is{' '}
-        <code>&lt;TreeToggle&gt;</code>, indented by <code>row.depth</code>. Expansion re-flattens
-        the model in core.
+        Each arrow expands one branch. Collapse all to start at the top of the organization.
       </p>
     </DemoFrame>
   )

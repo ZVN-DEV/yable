@@ -1,15 +1,16 @@
 import type { Metadata } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
+import { Archivo, IBM_Plex_Mono } from 'next/font/google'
 import { LITTLE_FRIEND_ENABLED, LITTLE_FRIEND_SITE_KEY } from '@/lib/little-friend'
 import LittleFriendEvents from './little-friend'
+import { SiteChrome } from './SiteChrome'
 import './globals.css'
 import '@zvndev/yable-themes'
 import '@zvndev/yable-themes/default.css'
 import '@zvndev/yable-themes/midnight.css'
 
-const body = IBM_Plex_Sans({
+const body = Archivo({
+  axes: ['wdth'],
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   display: 'swap',
   variable: '--font-body',
 })
@@ -24,11 +25,11 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yable-demo.vercel.app'),
   title: {
-    default: 'Yable — The open-source React data table',
+    default: 'Yable | Open-source React data grid',
     template: '%s · Yable',
   },
   description:
-    'Open-source TypeScript data table with pivot tables, formulas, fill handle, clipboard, undo/redo, and async commits. MIT-licensed AG Grid alternative.',
+    'Build editable React tables with Yable. Paste spreadsheet data, calculate totals and save changes to your API. Free and open source under the MIT license.',
   openGraph: {
     type: 'website',
     siteName: 'Yable',
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${mono.variable}`} data-yable-theme="dark">
+    <html lang="en" className={`${body.variable} ${mono.variable}`}>
       {LITTLE_FRIEND_ENABLED && (
         <head>
           <script
@@ -57,19 +58,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         </head>
       )}
-      <body
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-body), sans-serif',
-          backgroundColor: '#0a0706',
-          color: '#f3eadb',
-          minHeight: '100vh',
-          WebkitFontSmoothing: 'antialiased',
-          MozOsxFontSmoothing: 'grayscale',
-        }}
-      >
+      <body>
         {LITTLE_FRIEND_ENABLED && <LittleFriendEvents />}
-        {children}
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   )

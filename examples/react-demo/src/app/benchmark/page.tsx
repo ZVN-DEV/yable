@@ -107,7 +107,7 @@ const columns = [
   columnHelper.accessor('active', {
     header: 'Active',
     size: 90,
-    cell: (info) => (info.getValue() ? '✓' : '—'),
+    cell: (info) => (info.getValue() ? 'Yes' : 'No'),
   }),
 ]
 
@@ -209,14 +209,10 @@ export default function BenchmarkPage() {
   return (
     <main className={s.page}>
       <header className={s.header}>
-        <span className={s.eyebrow}>Scale benchmark</span>
-        <h1 className={s.title}>
-          {rowCount.toLocaleString()} rows. <span className={s.accent}>Virtualized.</span>
-        </h1>
+        <h1 className={s.title}>Sort {rowCount.toLocaleString()} rows in your browser</h1>
         <p className={s.subtitle}>
-          The whole dataset lives in state; only the visible window is mounted to the DOM. Sort,
-          scroll, and resize stay smooth at a scale that would freeze a naïvely-rendered table.
-          Every number below is measured live in your browser.
+          Choose a sample size and sort by salary. Yable sorts the full dataset but only renders the
+          rows in view and a few on either side.
         </p>
       </header>
 
@@ -237,35 +233,35 @@ export default function BenchmarkPage() {
           ))}
         </div>
         <div className={s.sortGroup}>
-          <span className={s.sortLabel}>Sort {rowCount.toLocaleString()} rows:</span>
+          <span className={s.sortLabel}>Sort by:</span>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('salary')}>
-            by Salary
+            Salary
           </button>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('name')}>
-            by Name
+            Name
           </button>
           <button type="button" className={s.ghostBtn} onClick={() => sortBy('age')}>
-            by Age
+            Age
           </button>
         </div>
       </div>
 
       <div className={s.stats}>
-        <Stat label="Total rows" value={rowCount.toLocaleString()} hint="held in memory" />
+        <Stat label="Sample rows" value={rowCount.toLocaleString()} hint="Stored in this tab" />
         <Stat
-          label="Rows in the DOM"
-          value={domRows ? domRows.toString() : '—'}
-          hint={`of ${rowCount.toLocaleString()} — windowed`}
+          label="Rows rendered"
+          value={domRows ? domRows.toString() : '…'}
+          hint="Including nearby rows"
         />
         <Stat
-          label="Data generated"
-          value={genMs == null ? '—' : `${genMs.toFixed(1)} ms`}
-          hint="client-side"
+          label="Data generation time"
+          value={genMs == null ? '…' : `${genMs.toFixed(1)} ms`}
+          hint="Before rendering"
         />
         <Stat
-          label="Last sort"
-          value={lastSortMs == null ? '—' : `${lastSortMs.toFixed(1)} ms`}
-          hint="compute + re-render"
+          label="Last timed sort"
+          value={lastSortMs == null ? 'Pending' : `${lastSortMs.toFixed(1)} ms`}
+          hint="Until the next frame"
         />
       </div>
 
@@ -278,9 +274,8 @@ export default function BenchmarkPage() {
       </div>
 
       <p className={s.footnote}>
-        DOM row count stays roughly constant as you scroll or change the dataset size — that is
-        virtualization doing its job. Header clicks and the sort buttons above re-sort the full
-        dataset, not just the visible window.
+        Scroll down and watch the rendered row count. It should stay about the same even when you
+        load more data. Use the buttons above the table to time a sort.
       </p>
     </main>
   )

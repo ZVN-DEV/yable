@@ -202,7 +202,7 @@ export default function ServerDataDemo() {
   const overridesRef = useRef(new Map<string, Partial<ServerAccount>>())
   const requestSeq = useRef(0)
   const [events, setEvents] = useState<string[]>([
-    'Server controller ready: filter, sort, cursor load, and optimistic updates share one table.',
+    'Search, sort or approve a change to see the requests here.',
   ])
 
   const pushEvent = useCallback((event: string) => {
@@ -335,7 +335,7 @@ export default function ServerDataDemo() {
               aria-label="Search server accounts"
               value={server.globalFilter}
               onChange={(event) => server.table.setGlobalFilter(event.target.value)}
-              placeholder="Try north, slow, APAC..."
+              placeholder="Try Northwind or APAC"
             />
           </label>
           <div className={s.actions}>
@@ -350,7 +350,7 @@ export default function ServerDataDemo() {
               onClick={() => void server.loadMore()}
               disabled={!server.hasMore || server.loading}
             >
-              {server.loading ? 'Fetching...' : 'Load next page'}
+              {server.loading ? 'Loading…' : 'Load next page'}
             </button>
             <button type="button" onClick={runRace}>
               Run stale search race
@@ -361,12 +361,12 @@ export default function ServerDataDemo() {
         <div className={s.metrics}>
           <span data-testid="server-loaded-count">{loadedLabel}</span>
           <span data-testid="server-status">{server.loading ? 'Fetching' : 'Idle'}</span>
-          <span>{server.hasMore ? 'More rows available' : 'Window complete'}</span>
+          <span>{server.hasMore ? 'More matches available' : 'All matches loaded'}</span>
         </div>
 
         {server.error ? (
           <div className={s.error} role="alert" data-testid="server-error">
-            Last error:{' '}
+            Request failed:{' '}
             {server.error instanceof Error ? server.error.message : String(server.error)}
           </div>
         ) : null}
@@ -407,7 +407,7 @@ export default function ServerDataDemo() {
 
         <div className={s.log} data-testid="server-log">
           <div className={s.logHeader}>
-            <strong>Server Process</strong>
+            <strong>Request log</strong>
             <span>request {requestSeq.current}</span>
           </div>
           {events.map((event, index) => (

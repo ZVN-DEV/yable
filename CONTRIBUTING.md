@@ -109,6 +109,19 @@ pnpm typecheck
 
 Tests use [Vitest](https://vitest.dev/). Test files live alongside source files with the `.test.ts` suffix.
 
+### Browser checks
+
+Build the workspace packages before running Playwright. The local default is Chromium. To run the same three engines as CI:
+
+```bash
+pnpm exec playwright install chromium firefox webkit
+YABLE_TEST_BROWSERS=all pnpm test:e2e
+```
+
+The local command starts the demo in development mode. CI builds the demo and starts the production server. Set `PLAYWRIGHT_PORT` to reuse an existing local demo.
+
+The suite covers desktop Chromium, Firefox and WebKit, including emulated touch and narrow viewports. It does not certify Safari, physical phones, or screen readers. Before a release, check native touch, keyboard navigation and assistive technology on the devices you support.
+
 ## Adding a New Feature
 
 ### 1. Define the types

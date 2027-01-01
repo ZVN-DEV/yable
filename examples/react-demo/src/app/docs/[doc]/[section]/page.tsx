@@ -10,7 +10,7 @@ export function generateStaticParams() {
     doc.sections.map((section) => ({
       doc: doc.slug,
       section: section.slug,
-    }))
+    })),
   )
 }
 
@@ -21,10 +21,10 @@ export async function generateMetadata({
 }) {
   const { doc, section } = await params
   const hit = getSection(doc, section)
-  if (!hit) return { title: 'Not found — Yable docs' }
+  if (!hit) return { title: 'Section not found' }
   return {
-    title: `${hit.section.title} — ${hit.doc.title} — Yable docs`,
-    description: `${hit.section.title} — part of the Yable ${hit.doc.title} documentation.`,
+    title: `${hit.section.title} | ${hit.doc.title}`,
+    description: `${hit.section.title}. ${hit.doc.description}`,
   }
 }
 

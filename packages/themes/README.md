@@ -13,14 +13,12 @@ npm install @zvndev/yable-themes
 ## Quick Start
 
 ```tsx
-// Import the complete stylesheet (tokens + base + all themes)
+// Structure, utilities and tokens
 import '@zvndev/yable-themes'
 
-// Or import individual pieces
-import '@zvndev/yable-themes/tokens.css' // Design tokens only
-import '@zvndev/yable-themes/default.css' // Default theme
-import '@zvndev/yable-themes/stripe.css' // Stripe theme
-import '@zvndev/yable-themes/compact.css' // Compact theme
+// Load only the named skins your app uses
+import '@zvndev/yable-themes/stripe.css'
+import '@zvndev/yable-themes/midnight.css'
 ```
 
 Then apply a theme via the `theme` prop (React) or `theme` option (vanilla):
@@ -35,11 +33,16 @@ renderTable(table, { theme: 'stripe' })
 
 ## Available Themes
 
-| Theme       | Class                 | Description                                                 |
-| ----------- | --------------------- | ----------------------------------------------------------- |
-| **Default** | `yable-theme-default` | Clean, neutral table with subtle hover and selection states |
-| **Stripe**  | `yable-theme-stripe`  | Alternating row backgrounds for easy scanning               |
-| **Compact** | `yable-theme-compact` | Reduced padding for dense data displays                     |
+| Theme       | Class                  | Description                                                 |
+| ----------- | ---------------------- | ----------------------------------------------------------- |
+| **Default** | `yable-theme-default`  | Clean, neutral table with subtle hover and selection states |
+| **Stripe**  | `yable-theme-stripe`   | Alternating row backgrounds for easy scanning               |
+| **Compact** | `yable-theme-compact`  | Reduced padding for dense data displays                     |
+| Midnight    | `yable-theme-midnight` | Cool surfaces and strong contrast                           |
+| Ocean       | `yable-theme-ocean`    | Teal accents                                                |
+| Rose        | `yable-theme-rose`     | Rose accents                                                |
+| Forest      | `yable-theme-forest`   | Green accents                                               |
+| Mono        | `yable-theme-mono`     | Monochrome palette                                          |
 
 All themes support **automatic dark mode** via `prefers-color-scheme: dark`. You can also force dark mode by adding `data-yable-theme="dark"` to any parent element, or lock to light mode with `data-yable-theme="light"`.
 

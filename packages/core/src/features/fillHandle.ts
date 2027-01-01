@@ -1,7 +1,8 @@
 // @zvndev/yable-core — Fill Handle Feature
 // Drag corner to auto-fill cells with pattern detection.
 
-import type { RowData, Table, Row, Column, ColumnDefExtensions } from '../types'
+import type { RowData, Table, Row, Column } from '../types'
+import { acceptsRangeValue, stageRange } from './undoRedo'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -133,31 +134,34 @@ export function generateFillValues(
   count: number,
   sourceLength: number,
 ): unknown[] {
-  const result: unknown[] = []
+  return Array.from({ length: count }, (_, i) => valueAt(pattern, sourceLength + i))
+}
 
-  for (let i = 0; i < count; i++) {
-    switch (pattern.type) {
-      case 'constant':
-        result.push(pattern.value)
-        break
-
-      case 'sequence':
-        result.push(pattern.start + pattern.step * (sourceLength + i))
-        break
-
-      case 'date-sequence': {
-        const ms = pattern.startMs + pattern.stepMs * (sourceLength + i)
-        result.push(new Date(ms))
-        break
-      }
-
-      case 'repeat':
-        result.push(pattern.values[(sourceLength + i) % pattern.values.length])
-        break
+function valueAt(pattern: FillPattern, offset: number): unknown {
+  switch (pattern.type) {
+    case 'constant':
+      return pattern.value
+    case 'sequence':
+      return pattern.start + pattern.step * offset
+    case 'date-sequence':
+      return new Date(pattern.startMs + pattern.stepMs * offset)
+    case 'repeat': {
+      const size = pattern.values.length
+      return pattern.values[((offset % size) + size) % size]
     }
   }
+}
 
-  return result
+type FillRange = { startRow: number; startCol: number; endRow: number; endCol: number }
+
+function clip(range: FillRange, height: number, width: number) {
+  const { startRow, endRow, startCol, endCol } = range
+  if (![startRow, endRow, startCol, endCol].every(Number.isInteger)) return
+  const top = Math.max(0, Math.min(startRow, endRow))
+  const bottom = Math.min(height - 1, Math.max(startRow, endRow))
+  const left = Math.max(0, Math.min(startCol, endCol))
+  const right = Math.min(width - 1, Math.max(startCol, endCol))
+  if (top <= bottom && left <= right) return { top, bottom, left, right }
 }
 
 // ---------------------------------------------------------------------------
@@ -170,69 +174,48 @@ export function generateFillValues(
  */
 export function detectAndFill<TData extends RowData>(
   table: Table<TData>,
-  sourceRange: { startRow: number; startCol: number; endRow: number; endCol: number },
-  targetRange: { startRow: number; startCol: number; endRow: number; endCol: number },
+  sourceRange: FillRange,
+  targetRange: FillRange,
   rows: Row<TData>[],
   columns: Column<TData, unknown>[],
 ): { rowId: string; columnId: string; value: unknown }[] {
   const filledCells: { rowId: string; columnId: string; value: unknown }[] = []
 
-  // Process each column in the range
-  const colStart = Math.min(sourceRange.startCol, targetRange.startCol)
-  const colEnd = Math.max(sourceRange.endCol, targetRange.endCol)
-
-  for (let colIdx = colStart; colIdx <= colEnd; colIdx++) {
-    if (colIdx >= columns.length) break
-    const column = columns[colIdx]!
-
-    // Check if column is editable
-    const editable = (
-      column.columnDef as typeof column.columnDef & Partial<ColumnDefExtensions<TData>>
-    ).editable
-    if (editable === false) continue
-
-    // Gather source values for this column
-    const sourceValues: unknown[] = []
-    for (let rowIdx = sourceRange.startRow; rowIdx <= sourceRange.endRow; rowIdx++) {
-      if (rowIdx >= rows.length) break
-      sourceValues.push(rows[rowIdx]!.getValue(column.id))
+  if (table.options.enableFillHandle === false || table.options.enableCellEditing === false)
+    return []
+  const source = clip(sourceRange, rows.length, columns.length)
+  const target = clip(targetRange, rows.length, columns.length)
+  if (!source || !target) return []
+  // Each source row (horizontal) or column (vertical) has its own pattern.
+  const horizontal = target.top >= source.top && target.bottom <= source.bottom
+  const first = horizontal ? source.left : source.top
+  const last = horizontal ? source.right : source.bottom
+  const from = horizontal ? target.left : target.top
+  const to = horizontal ? target.right : target.bottom
+  const startLane = horizontal ? target.top : Math.max(source.left, target.left)
+  const endLane = horizontal ? target.bottom : Math.min(source.right, target.right)
+  for (let lane = startLane; lane <= endLane; lane++) {
+    const values: unknown[] = []
+    for (let i = first; i <= last; i++) {
+      const row = rows[horizontal ? lane : i]!
+      const id = columns[horizontal ? i : lane]!.id
+      values.push(row.getIsGrouped() ? row.getValue(id) : table.getCellRenderValue(row.id, id))
     }
-
-    if (sourceValues.length === 0) continue
-
-    // Detect pattern
-    const pattern = detectPattern(sourceValues)
-
-    // Determine target rows (the rows NOT in the source range)
-    const targetRows: number[] = []
-    for (let rowIdx = targetRange.startRow; rowIdx <= targetRange.endRow; rowIdx++) {
-      if (rowIdx < sourceRange.startRow || rowIdx > sourceRange.endRow) {
-        targetRows.push(rowIdx)
-      }
-    }
-
-    if (targetRows.length === 0) continue
-
-    // Generate fill values
-    const fillValues = generateFillValues(pattern, targetRows.length, sourceValues.length)
-
-    // Apply values
-    for (let i = 0; i < targetRows.length; i++) {
-      const rowIdx = targetRows[i]!
-      if (rowIdx >= rows.length) break
-
-      const row = rows[rowIdx]!
-      let value = fillValues[i]
-
-      // Format dates back to string if source was string dates
-      if (value instanceof Date && typeof sourceValues[0] === 'string') {
+    const pattern = detectPattern(values)
+    for (let i = from; i <= to; i++) {
+      if (i >= first && i <= last) continue
+      const row = rows[horizontal ? lane : i]!
+      const column = columns[horizontal ? i : lane]!
+      let value = valueAt(pattern, i - first)
+      if (value instanceof Date && typeof values[0] === 'string') {
+        if (!Number.isFinite(value.getTime())) continue
         value = value.toISOString().split('T')[0]
       }
-
-      table.setPendingValue(row.id, column.id, value)
+      if (!acceptsRangeValue(table, row, column, value)) continue
       filledCells.push({ rowId: row.id, columnId: column.id, value })
     }
   }
 
+  stageRange(table, filledCells)
   return filledCells
 }

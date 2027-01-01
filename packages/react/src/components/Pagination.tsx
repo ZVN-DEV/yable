@@ -115,12 +115,17 @@ export function Pagination<TData extends RowData>({
     throw new Error('[yable E001] <Pagination> requires a table prop or a parent <Table> provider.')
   }
 
-  const { pageIndex, pageSize } = resolvedTable.getState().pagination
+  const { pageIndex: requested, pageSize } = resolvedTable.getState().pagination
   const pageCount = resolvedTable.getPageCount()
-  const totalRows = resolvedTable.getPrePaginationRowModel().rows.length
-  const from = pageIndex * pageSize + 1
-  const to = Math.min((pageIndex + 1) * pageSize, totalRows)
-  const canPrev = resolvedTable.getCanPreviousPage()
+  const pageIndex = pageCount < 0 ? requested : Math.max(0, Math.min(requested, pageCount - 1))
+  const totalRows = resolvedTable.getRowCount()
+  const unknownTotal =
+    resolvedTable.options.manualPagination && resolvedTable.options.rowCount == null
+  const from = pageIndex === 0 ? 1 : pageIndex * pageSize + 1
+  const to = unknownTotal
+    ? from + resolvedTable.getRowModel().rows.length - 1
+    : Math.min((pageIndex + 1) * pageSize, totalRows)
+  const canPrev = pageIndex > 0
   const canNext = resolvedTable.getCanNextPage()
   const locale = getDefaultLocale()
 
@@ -131,7 +136,9 @@ export function Pagination<TData extends RowData>({
         <div className="yable-pagination-info">
           <span className="yable-pagination-info-text">
             {totalRows > 0
-              ? `${from}\u2013${to} ${locale.paginationOf} ${totalRows}`
+              ? unknownTotal
+                ? `${from}\u2013${to}`
+                : `${from}\u2013${to} ${locale.paginationOf} ${totalRows}`
               : locale.paginationNoResults}
           </span>
           {showPageSize && (
@@ -174,7 +181,7 @@ export function Pagination<TData extends RowData>({
         <button
           type="button"
           className="yable-pagination-btn yable-pagination-btn--nav"
-          onClick={() => resolvedTable.previousPage()}
+          onClick={() => resolvedTable.setPageIndex(pageIndex - 1)}
           disabled={!canPrev}
           aria-label={locale.paginationPreviousPage}
           title={locale.paginationPreviousPage}
@@ -218,7 +225,7 @@ export function Pagination<TData extends RowData>({
           <ChevronRightIcon />
         </button>
 
-        {showFirstLast && (
+        {showFirstLast && pageCount >= 0 && (
           <button
             type="button"
             className="yable-pagination-btn yable-pagination-btn--nav"

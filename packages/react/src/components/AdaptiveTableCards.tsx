@@ -1,12 +1,14 @@
 import {
   canCellEnterEditMode,
+  getDefaultLocale,
+  getInteractionRows,
   type Cell,
   type Column,
   type Row,
   type RowData,
   type Table,
 } from '@zvndev/yable-core'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { AdaptiveTableLayoutOptions } from '../types'
 import { CellErrorBoundary } from './ErrorBoundary'
 import { CellStatusBadge } from './CellStatusBadge'
@@ -32,22 +34,56 @@ export function AdaptiveTableCards<TData extends RowData>({
   layout,
   clickableRows,
 }: AdaptiveTableCardsProps<TData>) {
-  const rows = table.getRowModel().rows
+  const rows = getInteractionRows(table)
   const visibleColumns = table.getVisibleLeafColumns()
+  // Desktop virtualization bypasses pagination. Variable-height cards use a
+  // bounded local page instead, without mutating the table's pagination state.
+  const pageSize = table.options.enableVirtualization ? 25 : Math.max(rows.length, 1)
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1)
+  const activeRow = table.getState().editing.activeCell?.rowId
+  const editIndex = activeRow === undefined ? -1 : rows.findIndex((row) => row.id === activeRow)
+  const [requestedPage, setPage] = useState(0)
+  const page = editIndex >= 0 ? Math.floor(editIndex / pageSize) : Math.min(requestedPage, lastPage)
+  useEffect(() => setPage(page), [page])
+  const start = page * pageSize
+  const locale = getDefaultLocale()
 
   return (
     <div className="yable-adaptive-cards" role="rowgroup">
-      {rows.map((row, rowIndex) => (
+      {rows.slice(start, start + pageSize).map((row, index) => (
         <AdaptiveTableCard
           key={row.id}
           row={row}
           table={table}
-          rowIndex={rowIndex}
+          rowIndex={start + index}
           visibleColumns={visibleColumns}
           layout={layout}
           clickable={clickableRows}
         />
       ))}
+      {lastPage > 0 && (
+        <nav className="yable-pagination" aria-label="Card pagination">
+          <button
+            type="button"
+            className="yable-pagination-btn"
+            disabled={page === 0 || editIndex >= 0}
+            onClick={() => setPage(page - 1)}
+          >
+            {locale.paginationPreviousPage}
+          </button>
+          <span aria-live="polite">
+            {page + 1} / {lastPage + 1}
+          </span>
+          <button
+            type="button"
+            className="yable-pagination-btn"
+            disabled={page === lastPage || editIndex >= 0}
+            onClick={() => setPage(page + 1)}
+          >
+            {locale.paginationNextPage}
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
@@ -75,6 +111,9 @@ function AdaptiveTableCard<TData extends RowData>({
 
   return (
     <article
+      // This page is already bounded. Intrinsic placeholders above the pager
+      // can shift its hit target during a touch gesture as cards become visible.
+      style={table.options.enableVirtualization ? { contentVisibility: 'visible' } : undefined}
       className={
         isRowEditing
           ? 'yable-adaptive-card yable-adaptive-card--row-editing'
@@ -122,7 +161,7 @@ function AdaptiveTableCard<TData extends RowData>({
                   cell={primaryCell}
                   table={table}
                   rowIndex={rowIndex}
-                  columnIndex={0}
+                  columnIndex={visibleColumns.indexOf(primaryCell.column)}
                   primary
                 />
               </div>
@@ -131,13 +170,13 @@ function AdaptiveTableCard<TData extends RowData>({
 
           {secondaryCells.length > 0 && (
             <div className="yable-adaptive-card-fields">
-              {secondaryCells.map((cell, index) => (
+              {secondaryCells.map((cell) => (
                 <AdaptiveTableCardCell
                   key={cell.id}
                   cell={cell}
                   table={table}
                   rowIndex={rowIndex}
-                  columnIndex={index + 1}
+                  columnIndex={visibleColumns.indexOf(cell.column)}
                 />
               ))}
             </div>

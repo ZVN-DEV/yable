@@ -11,14 +11,15 @@ import { filterFns } from '../filterFns'
  */
 export function resolveSortingFn<TData extends RowData>(
   sortingFnOption: string | SortingFn<TData> | undefined,
-  tableSortingFns?: Record<string, SortingFn<TData>>
+  tableSortingFns?: Record<string, SortingFn<TData>>,
 ): SortingFn<TData> | undefined {
   if (!sortingFnOption) return undefined
   if (typeof sortingFnOption === 'function') return sortingFnOption
   // Check table-level custom sorting fns
-  if (tableSortingFns?.[sortingFnOption]) return tableSortingFns[sortingFnOption]
+  if (tableSortingFns && Object.prototype.hasOwnProperty.call(tableSortingFns, sortingFnOption))
+    return tableSortingFns[sortingFnOption]
   // Check built-in sorting fns
-  if (sortingFnOption in sortingFns) {
+  if (Object.prototype.hasOwnProperty.call(sortingFns, sortingFnOption)) {
     return sortingFns[sortingFnOption as keyof typeof sortingFns] as SortingFn<TData>
   }
   return undefined
@@ -30,14 +31,15 @@ export function resolveSortingFn<TData extends RowData>(
  */
 export function resolveFilterFn<TData extends RowData>(
   filterFnOption: string | FilterFn<TData> | undefined,
-  tableFilterFns?: Record<string, FilterFn<TData>>
+  tableFilterFns?: Record<string, FilterFn<TData>>,
 ): FilterFn<TData> | undefined {
   if (!filterFnOption) return undefined
   if (typeof filterFnOption === 'function') return filterFnOption
   // Check table-level custom filter fns
-  if (tableFilterFns?.[filterFnOption]) return tableFilterFns[filterFnOption]
+  if (tableFilterFns && Object.prototype.hasOwnProperty.call(tableFilterFns, filterFnOption))
+    return tableFilterFns[filterFnOption]
   // Check built-in filter fns
-  if (filterFnOption in filterFns) {
+  if (Object.prototype.hasOwnProperty.call(filterFns, filterFnOption)) {
     return filterFns[filterFnOption as keyof typeof filterFns] as FilterFn<TData>
   }
   return undefined

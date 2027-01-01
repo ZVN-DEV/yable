@@ -1,8 +1,13 @@
 // @zvndev/yable-react — useTablePersistence hook
 // Persists selected table state slices to localStorage (or custom storage).
 
-import { useState, useRef, useCallback, useMemo, useEffect } from 'react'
-import { functionalUpdate, type TableState, type Updater } from '@zvndev/yable-core'
+import { useState, useCallback, useMemo, useEffect } from 'react'
+import {
+  createInitialTableState,
+  functionalUpdate,
+  type TableState,
+  type Updater,
+} from '@zvndev/yable-core'
 
 /** Keys from TableState that are safe to persist by default. */
 const DEFAULT_PERSISTED_KEYS: (keyof TableState)[] = [
@@ -30,6 +35,14 @@ interface PersistedEnvelope {
   state: Partial<TableState>
 }
 
+// The callback carries a stable reset baseline even when the consumer passes
+// only state and onStateChange. Ordinary initialState objects remain mount-only.
+const baselines = new WeakMap<UseTablePersistenceReturn['onStateChange'], Partial<TableState>>()
+
+export function persistenceBaseline(handler?: UseTablePersistenceReturn['onStateChange']) {
+  return handler && baselines.get(handler)
+}
+
 /**
  * Resolve storage safely (SSR-safe).
  * Returns `undefined` if running on the server or storage is unavailable.
@@ -49,7 +62,7 @@ function resolveStorage(custom?: Storage): Storage | undefined {
 /**
  * Pick a subset of keys from an object.
  */
-function pick<T extends Record<string, unknown>>(obj: T, keys: (keyof T)[]): Partial<T> {
+function pick<T extends object>(obj: T, keys: (keyof T)[]): Partial<T> {
   const result: Partial<T> = {}
   for (const k of keys) {
     if (k in obj) {
@@ -79,7 +92,7 @@ function readState(
       storage.removeItem(key)
       return {}
     }
-    return pick(envelope.state as Record<string, unknown>, persistedKeys) as Partial<TableState>
+    return pick(envelope.state, persistedKeys)
   } catch {
     // Corrupted data — log and move on
     if (typeof console !== 'undefined') {
@@ -127,7 +140,7 @@ export interface UseTablePersistenceReturn {
    * Current table state managed by the persistence hook.
    * Pass to `useTable({ state })` alongside `onStateChange`.
    */
-  state: Partial<TableState>
+  state: TableState
   /** Manually clear all persisted state for this key. */
   clearPersistedState: () => void
 }
@@ -173,71 +186,70 @@ export function useTablePersistence(
 
   const storage = useMemo(() => resolveStorage(customStorage), [customStorage])
 
-  // Read initial state once (during first render, never re-computed).
-  const initialState = useMemo(
-    () => readState(storage, key, version, persistedKeys),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally read only on mount
-    [],
-  )
-
-  // Internal state — drives re-renders when useTable delegates to us
-  const [state, setState] = useState<Partial<TableState>>(initialState)
-
-  // Refs for debounced writes
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  // Stable refs for options so the callback identity never changes
-  const keyRef = useRef(key)
-  keyRef.current = key
-  const versionRef = useRef(version)
-  versionRef.current = version
-  const persistedKeysRef = useRef(persistedKeys)
-  persistedKeysRef.current = persistedKeys
-  const debounceRef = useRef(debounceMs)
-  debounceRef.current = debounceMs
-  const storageRef = useRef(storage)
-  storageRef.current = storage
-
-  const onStateChange = useCallback((updater: Updater<TableState>) => {
-    setState((prev) => {
-      const next = functionalUpdate(updater, prev as TableState)
-
-      // Debounced storage write
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current)
-      }
-      timerRef.current = setTimeout(() => {
-        const sliced = pick(
-          next as unknown as Record<string, unknown>,
-          persistedKeysRef.current,
-        ) as Partial<TableState>
-        writeState(storageRef.current, keyRef.current, versionRef.current, sliced)
-        timerRef.current = null
-      }, debounceRef.current)
-
-      return next
-    })
-  }, [])
-
-  // Clean up pending timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current)
-      }
+  // Inline persistedKeys arrays with identical contents share the same scope.
+  const keys = JSON.stringify(persistedKeys)
+  const scope = useMemo(() => {
+    const slices: (keyof TableState)[] = JSON.parse(keys)
+    const initialState = readState(storage, key, version, slices)
+    return {
+      initialState,
+      slices,
+      active: true,
+      current: createInitialTableState(initialState),
+      timer: null as ReturnType<typeof setTimeout> | null,
     }
-  }, [])
+  }, [storage, key, version, keys])
+
+  const [snapshot, setSnapshot] = useState(() => ({ scope, state: scope.current }))
+  if (snapshot.scope !== scope) {
+    setSnapshot({ scope, state: scope.current })
+  }
+
+  const cancelWrite = useCallback(() => {
+    if (scope.timer !== null) clearTimeout(scope.timer)
+    scope.timer = null
+  }, [scope])
+
+  useEffect(() => {
+    scope.active = true
+    return () => {
+      scope.active = false
+      cancelWrite()
+    }
+  }, [cancelWrite, scope])
+
+  const onStateChange = useCallback(
+    (updater: Updater<TableState>) => {
+      if (!scope.active) return
+      // Keep successive functional updates synchronous and timers outside React updaters.
+      const next = functionalUpdate(updater, scope.current)
+      scope.current = next
+      setSnapshot({ scope, state: next })
+      cancelWrite()
+      scope.timer = setTimeout(() => {
+        const sliced = pick(next, scope.slices)
+        writeState(storage, key, version, sliced)
+        scope.timer = null
+      }, debounceMs)
+    },
+    [cancelWrite, debounceMs, key, scope, storage, version],
+  )
+  baselines.set(onStateChange, scope.initialState)
 
   const clearPersistedState = useCallback(() => {
-    const s = storageRef.current
-    if (s) {
-      try {
-        s.removeItem(keyRef.current)
-      } catch {
-        // Ignore
-      }
+    if (!scope.active) return
+    cancelWrite()
+    try {
+      storage?.removeItem(key)
+    } catch {
+      // Storage can become unavailable after hydration.
     }
-  }, [])
+  }, [cancelWrite, storage, key, scope])
 
-  return { initialState, state, onStateChange, clearPersistedState }
+  return {
+    initialState: scope.initialState,
+    state: snapshot.state,
+    onStateChange,
+    clearPersistedState,
+  }
 }

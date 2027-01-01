@@ -3,21 +3,19 @@ import { DOCS } from '@/lib/docs'
 import s from './docs.module.css'
 
 export const metadata = {
-  title: 'Docs — Yable',
+  title: 'Documentation',
   description:
-    'Quickstart, features, API reference, and design notes for the Yable data table.',
+    'Install Yable in React, define your columns and save edits. Find API signatures and examples for individual table features.',
 }
 
 export default function DocsIndexPage() {
   return (
     <div className={s.landing}>
       <header className={s.landingHeader}>
-        <p className={s.landingKicker}>Documentation</p>
-        <h1 className={s.landingTitle}>Yable docs</h1>
+        <h1 className={s.landingTitle}>Yable documentation</h1>
         <p className={s.landingLead}>
-          A framework-agnostic, spreadsheet-grade data table for the web.
-          Start with the quickstart, then explore the full feature set and
-          API reference.
+          Start with the React quickstart to build your first table. If you already have one, find a
+          feature or look up a method in the API reference.
         </p>
       </header>
 

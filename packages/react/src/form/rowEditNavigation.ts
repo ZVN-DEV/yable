@@ -1,11 +1,19 @@
 import type { RowData, Table } from '@zvndev/yable-core'
 
 export function handleRowEditKey<TData extends RowData>(
-  event: { key: string; shiftKey?: boolean; preventDefault: () => void },
+  event: {
+    key: string
+    shiftKey?: boolean
+    nativeEvent?: { isComposing?: boolean; keyCode?: number }
+    preventDefault: () => void
+  },
   table: Table<TData>,
   rowId: string,
   columnId: string,
 ): boolean {
+  // Composition keys belong to the input method, even when the candidate
+  // picker uses Enter, Escape or Tab. Some browsers report only keyCode 229.
+  if (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229) return true
   if (!table.isRowEditing(rowId)) return false
 
   if (event.key === 'Enter') {

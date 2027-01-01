@@ -1,5 +1,7 @@
 'use client'
 
+import s from '../commit-stories.module.css'
+
 import { useState, useMemo, useEffect } from 'react'
 import { useTable, Table, createColumnHelper } from '@zvndev/yable-react'
 import type { CellPatch } from '@zvndev/yable-core'
@@ -17,8 +19,8 @@ const initialData: Item[] = [
 
 const helper = createColumnHelper<Item>()
 const columns = [
-  helper.accessor('name', { header: 'Name', editable: true }),
-  helper.accessor('price', { header: 'Price', editable: true }),
+  helper.accessor('name', { header: 'Name', editable: true, editConfig: { type: 'text' } }),
+  helper.accessor('price', { header: 'Price ($)', editable: true, editConfig: { type: 'number' } }),
 ]
 
 export default function ConflictStory() {
@@ -28,9 +30,7 @@ export default function ConflictStory() {
   useEffect(() => {
     const id = setInterval(() => {
       setData((rows) =>
-        rows.map((r) =>
-          r.id === '1' ? { ...r, price: +(r.price + 1).toFixed(2) } : r
-        )
+        rows.map((r) => (r.id === '1' ? { ...r, price: +(r.price + 1).toFixed(2) } : r)),
       )
     }, 5000)
     return () => clearInterval(id)
@@ -39,9 +39,9 @@ export default function ConflictStory() {
   const onCommit = useMemo(
     () => async (_patches: CellPatch<Item>[]) => {
       await new Promise((r) => setTimeout(r, 800))
-      throw new Error('Simulated stale write — server rejected')
+      throw new Error('The server price changed.')
     },
-    []
+    [],
   )
 
   const table = useTable({
@@ -53,13 +53,12 @@ export default function ConflictStory() {
   })
 
   return (
-    <main style={{ padding: 32, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>External conflict</h1>
+    <main className={s.story}>
+      <h1>Resolve a conflicting price</h1>
       <p>
-        The price of &quot;Widget&quot; is bumped by 1 every 5 seconds (simulated
-        server-side update). Edit the price, watch the cell go to error, then watch
-        it transition to <strong>conflict</strong> on the next refetch. Click ✓ to
-        retry your value or ✗ to accept the server value.
+        The simulated server adds $1 to the Widget price every five seconds. Edit that price and
+        press Enter. After the rejection, the next price update creates a conflict. Choose ✓ to
+        retry your edit or ✗ to accept the server price.
       </p>
       <Table table={table} />
     </main>

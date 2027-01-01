@@ -1,6 +1,6 @@
-# Quickstart Guide
+# Build your first React table
 
-Get from zero to a fully interactive data table in 11 steps. Each step builds on the previous one and includes complete, copy-paste-ready code.
+Start with a few rows of sample data. By the end of the guide, you can edit a cell and send the change to your API.
 
 ## Prerequisites
 

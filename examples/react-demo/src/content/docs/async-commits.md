@@ -1,6 +1,6 @@
-# Async commits
+# Save edits to your API
 
-Yable ships first-class support for optimistic UI with async commit, error handling, retry, and conflict detection — the gap every other React grid leaves to the consumer.
+When someone edits a cell, Yable can show the new value while your API saves it. If the request fails, they can retry the edit or dismiss the error.
 
 ## The minimum viable example
 

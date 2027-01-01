@@ -36,8 +36,10 @@ import type {
 } from '../types'
 import { functionalUpdate, memo, makeStateUpdater } from '../utils'
 import { createColumn } from './column'
+import { getValueComparator } from '../sortingFns'
 import { createRow } from './row'
-import { fireColumnCommitHooks } from './editCommitHooks'
+import { withRowModel, createDataRows, indexRows, transformNested, expandNested } from './rowModels'
+import { getEditErrors, submitChanges } from './editCommitHooks'
 import { buildHeaderGroups } from './headers'
 import { EventEmitterImpl } from '../events/EventEmitter'
 import { getDefaultLocale } from '../i18n/locales'
@@ -47,7 +49,11 @@ import {
   getNextFocusedCell,
   normalizeFocusedCell,
 } from '../features/keyboardNavigation'
-import { applyCellPaste, parseClipboardText, serializeCells } from '../features/clipboard'
+import { pasteClipboardText, prepareClipboardCut } from '../features/clipboard'
+import { rowPassesFilters } from '../features/filtering'
+import { getInteractionRows } from '../features/interactionModel'
+import { exportToCsv, exportToJson } from '../features/export'
+import type { ClipboardOptions } from '../types'
 import {
   clampCellToTable,
   createCellRange,
@@ -65,7 +71,7 @@ import { getPivotRowModel } from '../features/pivot'
 import type { PivotConfig as PivotEngineConfig } from '../features/pivot'
 import { getTreeRowModel, type TreeNode } from '../features/treeData'
 import { getGroupedRowModel as buildGroupedRowModel } from '../features/grouping'
-import { FormulaEngine } from '../features/formulas/engine'
+import { FormulaEngine, formulaCellKey } from '../features/formulas/engine'
 
 // ---------------------------------------------------------------------------
 // Private commit coordinator storage — avoids `(table as any).__commitCoordinator`
@@ -163,7 +169,7 @@ function distributeColumnSizes(
 // Initial State
 // ---------------------------------------------------------------------------
 
-const getInitialState = (): TableState => ({
+export const createInitialTableState = (overrides?: Partial<TableState>): TableState => ({
   sorting: [],
   columnFilters: [],
   globalFilter: '',
@@ -198,6 +204,7 @@ const getInitialState = (): TableState => ({
     expandedRowGroups: {},
     expandedColumnGroups: {},
   },
+  ...overrides,
 })
 
 // ---------------------------------------------------------------------------
@@ -210,15 +217,11 @@ const getInitialState = (): TableState => ({
 // createTable
 // ---------------------------------------------------------------------------
 
-export function createTable<TData extends RowData>(options: TableOptions<TData>): Table<TData> {
-  // T1-05: Guard data
-  const safeData = options.data ?? []
-  const safeColumns = options.columns ?? []
-
-  const events = new EventEmitterImpl<YableEventMap<TData>>()
-
-  // Resolve options with defaults
-  const resolvedOptions: TableOptionsResolved<TData> = {
+/** Resolve fresh options with the same defaults used at table creation. */
+export function resolveTableOptions<TData extends RowData>(
+  options: TableOptions<TData>,
+): TableOptionsResolved<TData> {
+  return {
     state: {},
     onStateChange: () => {},
     renderFallbackValue: null,
@@ -235,7 +238,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     enableColumnResizing: true,
     enableColumnReorder: true,
     enableHiding: true,
-    enableGrouping: false,
+    enableGrouping: true,
     enableExpanding: true,
     enableKeyboardNavigation: true,
     manualSorting: false,
@@ -262,12 +265,18 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     debugColumns: false,
     debugRows: false,
     ...options,
-    data: safeData,
-    columns: safeColumns,
+    data: options.data ?? [],
+    columns: options.columns ?? [],
   } as TableOptionsResolved<TData>
+}
+
+export function createTable<TData extends RowData>(options: TableOptions<TData>): Table<TData> {
+  const events = new EventEmitterImpl<YableEventMap<TData>>()
+  const resolvedOptions = resolveTableOptions(options)
 
   // Internal state (used when no external state is provided)
-  let _internalState: TableState = getInitialState()
+  const initialState = createInitialTableState(options.initialState)
+  let _internalState: TableState = initialState
 
   // T1-10: per-instance warning flag
   let _largeDatasetWarned = false
@@ -279,17 +288,28 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
   // Table Instance
   // ---------------------------------------------------------------------------
 
+  function pinnedModel() {
+    return resolvedOptions.keepPinnedRows === false ? table.getRowModel() : table.getCoreRowModel()
+  }
+  function resolvePinnedRows(ids: string[] | undefined, model: RowModel<TData>) {
+    return (ids ?? [])
+      .map((id) => model.rowsById[id])
+      .filter((row): row is Row<TData> => row !== undefined)
+  }
+  function selectedRows(model: RowModel<TData>): RowModel<TData> {
+    const selection = table.getState().rowSelection
+    const rows = model.flatRows.filter((row) => selection[row.id] === true && row.getCanSelect())
+    return { rows, flatRows: rows, rowsById: Object.fromEntries(rows.map((row) => [row.id, row])) }
+  }
+
   const table: Table<TData> = {
     options: resolvedOptions,
 
     // State
-    getState: (): TableState => {
-      return {
-        ...getInitialState(),
-        ..._internalState,
-        ...resolvedOptions.state,
-      }
-    },
+    getState: memo(
+      () => [_internalState, resolvedOptions.state],
+      () => ({ ..._internalState, ...resolvedOptions.state }),
+    ),
     setState: (updater: Updater<TableState>) => {
       const newState = functionalUpdate(updater, table.getState())
       _internalState = newState
@@ -297,11 +317,25 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     },
     setOptions: (newOpts: Updater<TableOptionsResolved<TData>>) => {
       const updated = functionalUpdate(newOpts, resolvedOptions)
+      const dataChanged = updated.data !== resolvedOptions.data
       Object.assign(resolvedOptions, updated)
+      // A controlled adapter owns its page and must not be notified mid-render.
+      if (
+        dataChanged &&
+        !resolvedOptions.state?.pagination &&
+        !resolvedOptions.manualPagination &&
+        resolvedOptions.autoResetPageIndex &&
+        table.getState().pagination.pageIndex !== 0
+      ) {
+        table.setPageIndex(0)
+      }
     },
     reset: () => {
-      _internalState = getInitialState()
-      resolvedOptions.onStateChange(() => getInitialState())
+      formulaEngine.clear()
+      clearEditSnapshots()
+      commitCoordinator.dismissAll(false)
+      _internalState = initialState
+      resolvedOptions.onStateChange(() => initialState)
     },
 
     // Column API — populated below
@@ -345,97 +379,107 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     getPageCount: (): number => {
       const state = table.getState()
       if (resolvedOptions.pageCount !== undefined) return resolvedOptions.pageCount
-      const rowModel = table.getPrePaginationRowModel()
-      return Math.ceil(rowModel.rows.length / state.pagination.pageSize)
+      const count = table.getRowCount()
+      return state.pagination.pageSize === Infinity
+        ? Number(count > 0)
+        : Math.ceil(count / state.pagination.pageSize)
     },
     getCanPreviousPage: (): boolean => table.getState().pagination.pageIndex > 0,
     getCanNextPage: (): boolean => {
       const state = table.getState()
-      return state.pagination.pageIndex < table.getPageCount() - 1
+      const count = table.getPageCount()
+      return count === -1 || state.pagination.pageIndex < count - 1
     },
     previousPage: () => {
       table.setPageIndex((old: number) => Math.max(old - 1, 0))
     },
     nextPage: () => {
-      table.setPageIndex((old: number) => Math.min(old + 1, table.getPageCount() - 1))
+      table.setPageIndex((old: number) => old + 1)
     },
     firstPage: () => table.setPageIndex(0),
-    lastPage: () => table.setPageIndex(table.getPageCount() - 1),
+    lastPage: () => {
+      const count = table.getPageCount()
+      if (count !== -1) table.setPageIndex(count - 1)
+    },
     getRowCount: (): number => {
       return resolvedOptions.rowCount ?? table.getPrePaginationRowModel().rows.length
     },
     setPageIndex: (updater: Updater<number>) => {
+      const count = table.getPageCount()
+      const max = count === -1 ? Number.MAX_SAFE_INTEGER : count - 1
       table.setPagination((old: PaginationState) => {
-        const newPageIndex = functionalUpdate(updater, old.pageIndex)
-        return { ...old, pageIndex: newPageIndex }
+        const requested = functionalUpdate(updater, old.pageIndex)
+        const pageIndex = Number.isFinite(requested)
+          ? Math.max(0, Math.min(Math.trunc(requested), max))
+          : 0
+        return { ...old, pageIndex }
       })
     },
     setPageSize: (size: number) => {
+      if (size !== Infinity && (!Number.isSafeInteger(size) || size < 1)) return
       table.setPagination((old: PaginationState) => ({ ...old, pageSize: size, pageIndex: 0 }))
     },
     resetPageIndex: (defaultState?: boolean) => {
-      table.setPageIndex(defaultState ? 0 : table.getState().pagination.pageIndex)
+      table.setPageIndex(defaultState ? 0 : initialState.pagination.pageIndex)
     },
     resetPageSize: (defaultState?: boolean) => {
-      table.setPageSize(defaultState ? 10 : table.getState().pagination.pageSize)
+      table.setPageSize(defaultState ? 10 : initialState.pagination.pageSize)
     },
     resetPagination: (defaultState?: boolean) => {
-      table.setPagination(
-        defaultState ? { pageIndex: 0, pageSize: 10 } : table.getState().pagination,
-      )
+      table.setPagination(defaultState ? { pageIndex: 0, pageSize: 10 } : initialState.pagination)
     },
 
     // Sorting API (placeholder — wired below)
     setSorting: (_updater: Updater<SortingState>) => {},
     resetSorting: (defaultState?: boolean) => {
-      table.setSorting(defaultState ? [] : table.getState().sorting)
+      table.setSorting(defaultState ? [] : initialState.sorting)
     },
 
     // Filtering API (placeholder — wired below)
     setColumnFilters: (_updater: Updater<ColumnFiltersState>) => {},
     resetColumnFilters: (defaultState?: boolean) => {
-      table.setColumnFilters(defaultState ? [] : table.getState().columnFilters)
+      table.setColumnFilters(defaultState ? [] : initialState.columnFilters)
     },
     setGlobalFilter: (_updater: Updater<string>) => {},
     resetGlobalFilter: (defaultState?: boolean) => {
-      table.setGlobalFilter(defaultState ? '' : table.getState().globalFilter)
+      table.setGlobalFilter(defaultState ? '' : initialState.globalFilter)
     },
 
     // Selection API
-    getSelectedRowModel: (): RowModel<TData> => {
-      const selection = table.getState().rowSelection
-      const rowModel = table.getRowModel()
-      const rows = rowModel.flatRows.filter((row: Row<TData>) => selection[row.id])
-      return {
-        rows,
-        flatRows: rows,
-        rowsById: Object.fromEntries(rows.map((r: Row<TData>) => [r.id, r])),
-      }
-    },
-    getFilteredSelectedRowModel: (): RowModel<TData> => table.getSelectedRowModel(),
-    getGroupedSelectedRowModel: (): RowModel<TData> => table.getSelectedRowModel(),
+    getSelectedRowModel: () => selectedRows(table.getCoreRowModel()),
+    getFilteredSelectedRowModel: () => selectedRows(table.getFilteredRowModel()),
+    getGroupedSelectedRowModel: () => selectedRows(table.getGroupedRowModel()),
     getIsAllRowsSelected: (): boolean => {
-      const rowModel = table.getRowModel()
+      const rowModel = table.getPrePaginationRowModel()
       const selection = table.getState().rowSelection
       // Only selectable rows count — synthetic group headers are never selected.
       const selectable = rowModel.flatRows.filter((row: Row<TData>) => row.getCanSelect())
-      return selectable.length > 0 && selectable.every((row: Row<TData>) => selection[row.id])
+      return (
+        selectable.length > 0 && selectable.every((row: Row<TData>) => selection[row.id] === true)
+      )
     },
     getIsSomeRowsSelected: (): boolean => {
       const selection = table.getState().rowSelection
-      return Object.keys(selection).length > 0 && !table.getIsAllRowsSelected()
+      return (
+        table
+          .getPrePaginationRowModel()
+          .flatRows.some((row) => row.getCanSelect() && selection[row.id] === true) &&
+        !table.getIsAllRowsSelected()
+      )
     },
     getIsAllPageRowsSelected: (): boolean => {
       const rowModel = table.getRowModel()
       const selection = table.getState().rowSelection
       const selectable = rowModel.rows.filter((row: Row<TData>) => row.getCanSelect())
-      return selectable.length > 0 && selectable.every((row: Row<TData>) => selection[row.id])
+      return (
+        selectable.length > 0 && selectable.every((row: Row<TData>) => selection[row.id] === true)
+      )
     },
     getIsSomePageRowsSelected: (): boolean => {
       const rowModel = table.getRowModel()
       const selection = table.getState().rowSelection
       return (
-        rowModel.rows.some((row: Row<TData>) => selection[row.id]) &&
+        rowModel.rows.some((row: Row<TData>) => selection[row.id] === true) &&
         !table.getIsAllPageRowsSelected()
       )
     },
@@ -449,6 +493,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
           // select-all never writes unselectable ids into the selection state.
           if (!row.getCanSelect()) continue
           if (shouldSelect) {
+            if (!row.getCanMultiSelect()) continue
             next[row.id] = true
           } else {
             delete next[row.id]
@@ -465,6 +510,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         for (const row of rowModel.rows) {
           if (!row.getCanSelect()) continue
           if (shouldSelect) {
+            if (!row.getCanMultiSelect()) continue
             next[row.id] = true
           } else {
             delete next[row.id]
@@ -485,7 +531,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     },
     setRowSelection: (_updater: Updater<RowSelectionState>) => {},
     resetRowSelection: (defaultState?: boolean) => {
-      table.setRowSelection(defaultState ? {} : table.getState().rowSelection)
+      table.setRowSelection(defaultState ? {} : initialState.rowSelection)
     },
     getCellSelectionRange: (): CellRange | null => table.getState().cellSelection?.range ?? null,
     clearCellSelection: () => {
@@ -610,7 +656,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     // Visibility API
     setColumnVisibility: (_updater: Updater<VisibilityState>) => {},
     resetColumnVisibility: (defaultState?: boolean) => {
-      table.setColumnVisibility(defaultState ? {} : table.getState().columnVisibility)
+      table.setColumnVisibility(defaultState ? {} : initialState.columnVisibility)
     },
     toggleAllColumnsVisible: (value?: boolean) => {
       const allColumns = table.getAllLeafColumns()
@@ -618,7 +664,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         const next = { ...old }
         const shouldShow = value ?? !table.getIsAllColumnsVisible()
         for (const col of allColumns) {
-          next[col.id] = shouldShow
+          if (col.getCanHide()) next[col.id] = shouldShow
         }
         return next
       })
@@ -633,15 +679,13 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     // Column Order API
     setColumnOrder: (_updater: Updater<ColumnOrderState>) => {},
     resetColumnOrder: (defaultState?: boolean) => {
-      table.setColumnOrder(defaultState ? [] : table.getState().columnOrder)
+      table.setColumnOrder(defaultState ? [] : initialState.columnOrder)
     },
 
     // Column Pinning API
     setColumnPinning: (_updater: Updater<ColumnPinningState>) => {},
     resetColumnPinning: (defaultState?: boolean) => {
-      table.setColumnPinning(
-        defaultState ? { left: [], right: [] } : table.getState().columnPinning,
-      )
+      table.setColumnPinning(defaultState ? { left: [], right: [] } : initialState.columnPinning)
     },
     getIsSomeColumnsPinned: (position?: 'left' | 'right'): boolean => {
       const pinning = table.getState().columnPinning
@@ -654,7 +698,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     setColumnSizing: (_updater: Updater<ColumnSizingState>) => {},
     setColumnSizingInfo: (_updater: Updater<ColumnSizingInfoState>) => {},
     resetColumnSizing: (defaultState?: boolean) => {
-      table.setColumnSizing(defaultState ? {} : table.getState().columnSizing)
+      table.setColumnSizing(defaultState ? {} : initialState.columnSizing)
     },
     sizeColumnsToFit: (width: number) => {
       if (!Number.isFinite(width)) return
@@ -736,7 +780,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     // Expanding API
     setExpanded: (_updater: Updater<ExpandedState>) => {},
     resetExpanded: (defaultState?: boolean) => {
-      table.setExpanded(defaultState ? {} : table.getState().expanded)
+      table.setExpanded(defaultState ? {} : initialState.expanded)
     },
     toggleAllRowsExpanded: (expanded?: boolean) => {
       const shouldExpand = expanded ?? !table.getIsAllRowsExpanded()
@@ -744,7 +788,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         const rowModel = table.getPreExpandedRowModel()
         const expandedState: Record<string, boolean> = {}
         for (const row of rowModel.flatRows) {
-          if (row.subRows.length > 0) {
+          if (row.getCanExpand()) {
             expandedState[row.id] = true
           }
         }
@@ -760,7 +804,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       const rowModel = table.getPreExpandedRowModel()
       const expanded = table.getState().expanded
       if (expanded === true) return true
-      const expandableRows = rowModel.flatRows.filter((r: Row<TData>) => r.subRows.length > 0)
+      const expandableRows = rowModel.flatRows.filter((r: Row<TData>) => r.getCanExpand())
       if (expandableRows.length === 0) return false
       const expandedRecord = expanded as Record<string, boolean>
       return expandableRows.every((r: Row<TData>) => expandedRecord[r.id])
@@ -788,43 +832,40 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     // Row Pinning API
     setRowPinning: (_updater: Updater<RowPinningState>) => {},
     resetRowPinning: (defaultState?: boolean) => {
-      table.setRowPinning(defaultState ? { top: [], bottom: [] } : table.getState().rowPinning)
+      table.setRowPinning(defaultState ? { top: [], bottom: [] } : initialState.rowPinning)
     },
-    getTopRows: (): Row<TData>[] => {
-      const pinning = table.getState().rowPinning
-      const rowModel = table.getCoreRowModel()
-      return (pinning.top ?? [])
-        .map((id: string) => rowModel.rowsById[id])
-        .filter((row: Row<TData> | undefined): row is Row<TData> => row !== undefined)
-    },
-    getBottomRows: (): Row<TData>[] => {
-      const pinning = table.getState().rowPinning
-      const rowModel = table.getCoreRowModel()
-      return (pinning.bottom ?? [])
-        .map((id: string) => rowModel.rowsById[id])
-        .filter((row: Row<TData> | undefined): row is Row<TData> => row !== undefined)
-    },
-    getCenterRows: (): Row<TData>[] => {
-      const pinning = table.getState().rowPinning
-      const rowModel = table.getRowModel()
-      const pinned = new Set([...(pinning.top ?? []), ...(pinning.bottom ?? [])])
-      return rowModel.rows.filter((row: Row<TData>) => !pinned.has(row.id))
-    },
+    getTopRows: memo(() => [table.getState().rowPinning.top, pinnedModel()], resolvePinnedRows),
+    getBottomRows: memo(
+      () => [table.getState().rowPinning.bottom, pinnedModel()],
+      resolvePinnedRows,
+    ),
+    getCenterRows: memo(
+      () => [table.getRowModel().rows, table.getState().rowPinning],
+      (rows: Row<TData>[], pinning: RowPinningState) => {
+        if (!pinning.top?.length && !pinning.bottom?.length) return rows
+        const pinned = new Set([...(pinning.top ?? []), ...(pinning.bottom ?? [])])
+        return rows.filter((row) => !pinned.has(row.id))
+      },
+    ),
 
     // Grouping API
     setGrouping: (_updater: Updater<GroupingState>) => {},
     resetGrouping: (defaultState?: boolean) => {
-      table.setGrouping(defaultState ? [] : table.getState().grouping)
+      table.setGrouping(defaultState ? [] : initialState.grouping)
     },
 
     // Internal — T1-11: _features kept on the interface for forward-compatibility
     // but not wired to a plugin system yet
     _features: [],
-    initialState: getInitialState(),
+    initialState,
 
     // Editing API
     setEditing: (_updater: Updater<EditingState>) => {},
     startEditing: (rowId: string, columnId: string) => {
+      const editing = table.getState().editing
+      if (editing.activeCell?.rowId !== rowId || editing.activeCell.columnId !== columnId) {
+        priorDraft = editing.pendingValues[rowId]
+      }
       const focusedCell = getCellPositionByIds(table, rowId, columnId)
       if (focusedCell) {
         table.setFocusedCell(focusedCell)
@@ -844,81 +885,38 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       // Capture cursor position so we can keep focus on the cell after commit
       const focusedCell = getCellPositionByIds(table, rowId, columnId)
 
-      // Read the pending value (may be undefined if user pressed Enter without changes)
-      const pendingValue = editing.pendingValues?.[rowId]?.[columnId]
-      const hasPending = pendingValue !== undefined
+      const pending = editing.pendingValues[rowId]
+      const hasPending = pending && Object.prototype.hasOwnProperty.call(pending, columnId)
+      if (hasPending && table.getValidationErrors()[rowId]?.[columnId]) return
 
-      // Clear active cell first so the input unmounts. Also drop the pending
-      // value for this cell since the coordinator now owns it.
-      table.setEditing((old: EditingState) => {
-        const nextPending: Record<string, Record<string, unknown>> = {
-          ...(old.pendingValues ?? {}),
-        }
-        if (hasPending && nextPending[rowId]) {
-          const row: Record<string, unknown> = { ...nextPending[rowId] }
-          delete row[columnId]
-          if (Object.keys(row).length === 0) {
-            delete nextPending[rowId]
-          } else {
-            nextPending[rowId] = row
-          }
-        }
-        return {
-          ...old,
-          activeCell: undefined,
-          pendingValues: nextPending,
-        }
-      })
-
-      if (focusedCell) {
-        table.setFocusedCell(focusedCell)
-      }
-
-      // Per-column commit hooks fire for every committed cell, independent of
-      // the table-level onCommit/onEditCommit handler below.
-      if (hasPending) {
-        fireColumnCommitHooks(table, { [rowId]: { [columnId]: pendingValue } })
-      }
-
-      // If onCommit is defined and autoCommit !== false, dispatch through the
-      // coordinator. Otherwise (legacy mode), fire the existing onEditCommit hook.
-      const opts = table.options
-      const autoCommit = opts.autoCommit !== false
-      if (hasPending && opts.onCommit && autoCommit) {
-        let previousValue: unknown
-        try {
-          previousValue = table.getRow(rowId, true).getValue(columnId)
-        } catch {
-          previousValue = undefined
-        }
-        // Fire-and-forget — coordinator updates the slice asynchronously,
-        // and the table re-renders via state changes
-        void commitCoordinatorMap
-          .get(table as Table<RowData>)
-          ?.dispatch([{ rowId, columnId, value: pendingValue, previousValue }])
-      } else if (hasPending && opts.onEditCommit) {
-        // Legacy fallback
-        opts.onEditCommit({ [rowId]: { [columnId]: pendingValue } as Partial<TData> })
-      }
-    },
-    cancelEdit: () => {
-      const editing = table.getState().editing
-      const focusedCell = editing?.activeCell
-        ? getCellPositionByIds(table, editing.activeCell.rowId, editing.activeCell.columnId)
-        : null
-
+      const submit = hasPending && table.options.autoCommit !== false
+      priorDraft = undefined
       table.setEditing((old: EditingState) => ({
         ...old,
         activeCell: undefined,
+        pendingValues: submit ? restoreDraft(old, rowId, columnId) : old.pendingValues,
       }))
-
-      if (focusedCell) {
-        table.setFocusedCell(focusedCell)
-      }
+      if (focusedCell) table.setFocusedCell(focusedCell)
+      if (submit) void submitChanges(table, { [rowId]: { [columnId]: pending[columnId] } })
+    },
+    cancelEdit: () => {
+      const active = table.getState().editing.activeCell
+      if (!active) return
+      const { rowId, columnId } = active
+      const focusedCell = getCellPositionByIds(table, rowId, columnId)
+      const snapshot = priorDraft
+      priorDraft = undefined
+      table.setEditing((old: EditingState) => ({
+        ...old,
+        activeCell: undefined,
+        pendingValues: restoreDraft(old, rowId, columnId, snapshot),
+      }))
+      if (focusedCell) table.setFocusedCell(focusedCell)
     },
     resetEditing: (defaultState?: boolean) => {
+      clearEditSnapshots()
       table.setEditing(
-        defaultState ? { activeCell: undefined, pendingValues: {} } : table.getState().editing,
+        defaultState ? { activeCell: undefined, pendingValues: {} } : initialState.editing,
       )
     },
     setPendingValue: (rowId: string, columnId: string, value: unknown) => {
@@ -934,8 +932,16 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       }))
     },
     getPendingValue: (rowId: string, columnId: string): unknown | undefined => {
-      const editing = table.getState().editing
-      return editing.pendingValues?.[rowId]?.[columnId]
+      const { editing, formulas } = table.getState()
+      const pending = editing.pendingValues?.[rowId]?.[columnId]
+      if (pending !== undefined) return pending
+      // Legacy formula-backed source cells expose a read-through result,
+      // without ever adding calculated values to the draft or commit patch.
+      const formula = table.getFormula(rowId, columnId)
+      if (formula && table.getCoreRowModel().rowsById[rowId]?.getValue(columnId) === formula) {
+        return formulas.computedValues[formulaCellKey(rowId, columnId)]
+      }
+      return undefined
     },
     getPendingRow: (rowId: string): Partial<TData> | undefined => {
       const editing = table.getState().editing
@@ -952,71 +958,13 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       return Object.keys(table.getValidationErrors()).length === 0
     },
     commitAllPending: () => {
-      const changes = table.getAllPendingChanges()
-      fireColumnCommitHooks(table, changes)
-      resolvedOptions.onEditCommit?.(changes)
-      table.setEditing((old: EditingState) => ({
-        ...old,
-        pendingValues: {},
-      }))
+      void table.commit()
     },
     discardAllPending: () => {
-      table.setEditing((old: EditingState) => ({
-        ...old,
-        pendingValues: {},
-      }))
+      clearEditSnapshots()
+      table.setEditing({ activeCell: undefined, editingRows: [], pendingValues: {} })
     },
-    getValidationErrors: (): Record<string, Record<string, string>> => {
-      // Compute validation errors on the fly from the current pending edits by
-      // running each column's editConfig.validate against its pending value.
-      const result: Record<string, Record<string, string>> = {}
-      try {
-        const pendingValues = table.getState().editing?.pendingValues ?? {}
-
-        for (const rowId of Object.keys(pendingValues)) {
-          const rowPending = pendingValues[rowId]
-          if (!rowPending) continue
-
-          // Resolve the row once per pending row; validators receive it. If the
-          // row no longer exists, skip validation rather than throwing.
-          let row: Row<TData> | undefined
-          try {
-            row = table.getRow(rowId, true)
-          } catch {
-            row = undefined
-          }
-          if (!row) continue
-
-          for (const columnId of Object.keys(rowPending)) {
-            const column = table.getColumn(columnId)
-            if (!column) continue
-
-            const editConfig = (
-              column.columnDef as ColumnDef<TData> & Partial<ColumnDefExtensions<TData>>
-            ).editConfig
-            const validate = editConfig?.validate
-            if (!validate) continue
-
-            try {
-              const error = validate(rowPending[columnId], row)
-              if (error) {
-                if (!result[rowId]) result[rowId] = {}
-                result[rowId]![columnId] = error
-              }
-            } catch (err) {
-              console.error(
-                `[yable] editConfig.validate threw for column "${columnId}", row "${rowId}":`,
-                err,
-              )
-            }
-          }
-        }
-      } catch (err) {
-        console.error('[yable] getValidationErrors failed:', err)
-      }
-      return result
-    },
-
+    getValidationErrors: () => getEditErrors(table, table.getState().editing.pendingValues),
     // Async commit API (Task #10) — wired below after the literal
     getCellRenderValue: () => undefined,
     getCellStatus: () => 'idle',
@@ -1034,6 +982,12 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     },
     setFocusedCell: (cell: KeyboardNavigationCell | null) => {
       const normalized = normalizeFocusedCell(table, cell)
+      const current = table.getState().keyboardNavigation?.focusedCell
+      if (
+        current?.rowIndex === normalized?.rowIndex &&
+        current?.columnIndex === normalized?.columnIndex
+      )
+        return
       table.setKeyboardNavigation((old: KeyboardNavigationState) => ({
         ...old,
         focusedCell: normalized,
@@ -1052,7 +1006,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     },
     resetKeyboardNavigation: (defaultState?: boolean) => {
       table.setKeyboardNavigation(
-        defaultState ? { focusedCell: null } : table.getState().keyboardNavigation,
+        defaultState ? { focusedCell: null } : initialState.keyboardNavigation,
       )
     },
 
@@ -1063,37 +1017,11 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
 
     // Export API
     exportData: (opts?: ExportOptions): string => {
-      const rowModel = opts?.allRows ? table.getPrePaginationRowModel() : table.getRowModel()
-      const columns = opts?.columns
-        ? table
-            .getAllLeafColumns()
-            .filter((col: Column<TData, unknown>) => opts.columns!.includes(col.id))
-        : table.getVisibleLeafColumns()
-
+      if (table.options.enableExport === false) return ''
+      if (opts?.format === 'csv') return exportToCsv(table, { ...opts, bom: false })
       if (opts?.format === 'json' || !opts?.format) {
-        const data = rowModel.rows.map((row: Row<TData>) => {
-          const obj: Record<string, unknown> = {}
-          for (const col of columns) {
-            obj[col.id] = row.getValue(col.id)
-          }
-          return obj
-        })
-        return JSON.stringify(data, null, 2)
-      }
-
-      if (opts?.format === 'csv') {
-        const headers = columns.map((col: Column<TData, unknown>) => {
-          const header = typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id
-          return escapeCSV(header)
-        })
-
-        const rows = rowModel.rows.map((row: Row<TData>) =>
-          columns
-            .map((col: Column<TData, unknown>) => escapeCSV(String(row.getValue(col.id) ?? '')))
-            .join(','),
-        )
-
-        return [headers.join(','), ...rows].join('\n')
+        // The table method has always used stable column IDs for JSON.
+        return exportToJson(table, { ...opts, includeHeaders: false })
       }
 
       return ''
@@ -1196,7 +1124,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
   // ---------------------------------------------------------------------------
 
   const processColumns = memo(
-    () => [resolvedOptions.columns, resolvedOptions.state?.columnOrder],
+    () => [resolvedOptions.columns, resolvedOptions.defaultColumnDef],
     (columnDefs: ColumnDef<TData>[]) => {
       const allColumns: Column<TData, unknown>[] = []
       const allFlatColumns: Column<TData, unknown>[] = []
@@ -1368,10 +1296,14 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     // Tree data re-flattens whenever the expanded set changes, so its memo key
     // includes `expanded`. The flat path keeps the original `[data]` key to
     // avoid re-running on unrelated expansion state.
-    () =>
-      resolvedOptions.treeData && resolvedOptions.getDataPath
-        ? [resolvedOptions.data, table.getState().expanded]
-        : [resolvedOptions.data],
+    () => [
+      resolvedOptions.data,
+      resolvedOptions.treeData,
+      resolvedOptions.getDataPath,
+      resolvedOptions.getRowId,
+      resolvedOptions.getSubRows,
+      resolvedOptions.treeData && resolvedOptions.getDataPath ? table.getState().expanded : null,
+    ],
     (data: TData[]) => {
       // T1-05: guard against null/undefined data
       const safeData = data ?? []
@@ -1395,32 +1327,14 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         )
       }
 
-      const rows: Row<TData>[] = safeData.map((original: TData, index: number) => {
-        let id: string
-        if (resolvedOptions.getRowId) {
-          // T1-09: Wrap user callback in try-catch
-          try {
-            id = resolvedOptions.getRowId(original, index)
-          } catch (err) {
-            console.error(`[yable] getRowId threw for row at index ${index}:`, err)
-            id = String(index)
-          }
-        } else {
-          id = String(index)
-        }
-
-        return createRow(table, id, original, index, 0)
-      })
-
-      const flatRows = rows
-      const rowsById: Record<string, Row<TData>> = {}
-      for (const row of flatRows) {
-        rowsById[row.id] = row
-      }
-
-      return { rows, flatRows, rowsById }
+      return createDataRows(table, safeData)
     },
     { key: 'getCoreRowModel' },
+  )
+  table.getCoreRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getCoreRowModel,
+    table.getCoreRowModel,
   )
 
   // 2. Pre-filter = core
@@ -1428,9 +1342,22 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
 
   // 3. Filtered Row Model
   table.getFilteredRowModel = memo(
-    () => [table.getCoreRowModel(), table.getState().columnFilters, table.getState().globalFilter],
+    () => [
+      table.getCoreRowModel(),
+      table.getState().columnFilters,
+      table.getState().globalFilter,
+      table.getAllLeafColumns(),
+      resolvedOptions.manualFiltering,
+      resolvedOptions.filterFns,
+      resolvedOptions.globalFilterFn,
+      resolvedOptions.getColumnCanGlobalFilter,
+      resolvedOptions.enableFilters,
+      resolvedOptions.enableColumnFilters,
+      resolvedOptions.enableGlobalFilter,
+    ],
     (coreModel: RowModel<TData>) => {
-      if (resolvedOptions.manualFiltering) return coreModel
+      if (resolvedOptions.manualFiltering || resolvedOptions.enableFilters === false)
+        return coreModel
 
       const columnFilters = table.getState().columnFilters
       const globalFilter = table.getState().globalFilter
@@ -1444,26 +1371,18 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         })
       }
 
-      let filtered = coreModel.rows
-
-      // Apply column filters
-      filtered = filtered.filter((row: Row<TData>) =>
-        rowPassesColumnFilters(table, row, columnFilters),
-      )
-
-      // Apply global filter
-      filtered = filtered.filter((row: Row<TData>) =>
-        rowPassesGlobalFilter(table, row, globalFilter),
-      )
-
-      const rowsById: Record<string, Row<TData>> = {}
-      for (const row of filtered) {
-        rowsById[row.id] = row
-      }
-
-      return { rows: filtered, flatRows: filtered, rowsById }
+      const matches = (row: Row<TData>) => rowPassesFilters(table, row, columnFilters, globalFilter)
+      return resolvedOptions.getSubRows
+        ? indexRows(transformNested(table, coreModel.rows, matches), true)
+        : indexRows(coreModel.rows.filter(matches))
     },
     { key: 'getFilteredRowModel' },
+  )
+  table.getFilteredRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getFilteredRowModel,
+    table.getFilteredRowModel,
+    () => resolvedOptions.manualFiltering,
   )
 
   // 4. Pre-sort = filtered
@@ -1471,7 +1390,15 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
 
   // 5. Sorted Row Model
   table.getSortedRowModel = memo(
-    () => [table.getFilteredRowModel(), table.getState().sorting],
+    () => [
+      table.getFilteredRowModel(),
+      table.getState().sorting,
+      table.getAllLeafColumns(),
+      resolvedOptions.enableSorting,
+      resolvedOptions.manualSorting,
+      resolvedOptions.sortingFns,
+      resolvedOptions.postSortRows,
+    ],
     (filteredModel: RowModel<TData>) => {
       // `postSortRows` (AG-parity) may reorder the final rows even when no
       // column sorting is active — e.g. keeping child rows under their parents.
@@ -1479,27 +1406,28 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       const applyPostSort = (rows: Row<TData>[]): Row<TData>[] | null => {
         if (!postSortRows) return null
         const arr = rows.slice()
-        const returned = postSortRows(arr)
-        return Array.isArray(returned) ? returned : arr
+        try {
+          const returned = postSortRows(arr)
+          return Array.isArray(returned) ? returned : arr
+        } catch (error) {
+          console.error('[yable] postSortRows failed:', error)
+          return null
+        }
       }
 
-      const buildModel = (rows: Row<TData>[]): RowModel<TData> => {
-        const rowsById: Record<string, Row<TData>> = {}
-        for (const row of rows) {
-          rowsById[row.id] = row
-        }
-        return { rows, flatRows: rows, rowsById }
-      }
+      const buildModel = (rows: Row<TData>[]) =>
+        indexRows(rows, Boolean(resolvedOptions.getSubRows && !resolvedOptions.treeData))
 
       if (resolvedOptions.manualSorting) return filteredModel
 
       const sorting = table.getState().sorting
-      const hasSorting = sorting.length > 0
+      const hasSorting = resolvedOptions.enableSorting !== false && sorting.length > 0
 
       if ((hasSorting || postSortRows) && resolvedOptions.treeData && resolvedOptions.getDataPath) {
         const columnFilters = table.getState().columnFilters
         const globalFilter = table.getState().globalFilter
-        const hasFilters = columnFilters.length > 0 || Boolean(globalFilter)
+        const hasFilters =
+          !resolvedOptions.manualFiltering && (columnFilters.length > 0 || Boolean(globalFilter))
 
         const treeModel = getTreeRowModel(
           table,
@@ -1527,13 +1455,20 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
         return posted ? buildModel(posted) : filteredModel
       }
 
-      const sorted = [...filteredModel.rows].sort((a, b) =>
-        compareRowsBySorting(table, a, b, sorting),
-      )
+      const compare = createRowComparator(table, sorting)
+      const sorted = resolvedOptions.getSubRows
+        ? transformNested(table, filteredModel.rows, undefined, compare)
+        : [...filteredModel.rows].sort(compare)
 
       return buildModel(applyPostSort(sorted) ?? sorted)
     },
     { key: 'getSortedRowModel' },
+  )
+  table.getSortedRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getSortedRowModel,
+    table.getSortedRowModel,
+    () => resolvedOptions.manualSorting,
   )
 
   // 5b. Grouped Row Model — when `state.grouping` is non-empty, produce a
@@ -1541,26 +1476,86 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
   // interleaved with their expanded descendant rows.
   table.getPreGroupedRowModel = table.getSortedRowModel
   table.getGroupedRowModel = memo(
-    () => [table.getSortedRowModel(), table.getState().grouping, table.getState().expanded],
+    () => [
+      table.getSortedRowModel(),
+      table.getState().grouping,
+      table.getState().expanded,
+      table.getAllLeafColumns(),
+      resolvedOptions.manualGrouping,
+      resolvedOptions.enableGrouping,
+      resolvedOptions.enableExpanding,
+    ],
     (sortedModel: RowModel<TData>) =>
-      buildGroupedRowModel(
-        table,
-        sortedModel.rows,
-        table.getState().grouping ?? [],
-        table.getState().expanded as Record<string, boolean>,
-      ),
+      resolvedOptions.manualGrouping ||
+      !resolvedOptions.enableGrouping ||
+      !table.getState().grouping.length
+        ? sortedModel
+        : buildGroupedRowModel(
+            table,
+            sortedModel.rows,
+            table.getState().grouping ?? [],
+            resolvedOptions.enableExpanding === false ? {} : table.getState().expanded,
+          ),
     { key: 'getGroupedRowModel' },
   )
+  table.getGroupedRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getGroupedRowModel,
+    table.getGroupedRowModel,
+    () => resolvedOptions.manualGrouping,
+  )
 
-  // 6. Pre-pagination = grouped (when grouping active) else sorted
+  // Groups and path-based trees already return a visible sequence. A nested
+  // getSubRows tree is expanded here, or after slicing when parents own pages.
+  const nested = () =>
+    Boolean(
+      resolvedOptions.getSubRows &&
+      !resolvedOptions.treeData &&
+      !(
+        table.getState().grouping.length &&
+        resolvedOptions.enableGrouping &&
+        !resolvedOptions.manualGrouping
+      ),
+    )
+  const expandAfterPaging = () =>
+    nested() &&
+    resolvedOptions.paginateExpandedRows === false &&
+    !resolvedOptions.manualPagination &&
+    !resolvedOptions.manualExpanding &&
+    !resolvedOptions.enableVirtualization &&
+    !resolvedOptions.getExpandedRowModel
+  table.getPreExpandedRowModel = table.getGroupedRowModel
+  table.getExpandedRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getExpandedRowModel,
+    memo(
+      () => [
+        table.getPreExpandedRowModel(),
+        table.getState().expanded,
+        nested(),
+        resolvedOptions.enableExpanding,
+        resolvedOptions.manualExpanding,
+        resolvedOptions.getRowCanExpand,
+      ],
+      (model: RowModel<TData>) =>
+        nested() && !resolvedOptions.manualExpanding ? expandNested(model) : model,
+    ),
+    () => resolvedOptions.manualExpanding,
+  )
   table.getPrePaginationRowModel = () =>
-    (table.getState().grouping?.length ?? 0) > 0
-      ? table.getGroupedRowModel()
-      : table.getSortedRowModel()
+    expandAfterPaging() ? table.getPreExpandedRowModel() : table.getExpandedRowModel()
 
   // 7. Paginated Row Model
   table.getPaginationRowModel = memo(
-    () => [table.getPrePaginationRowModel(), table.getState().pagination],
+    () => [
+      table.getPrePaginationRowModel(),
+      table.getState().pagination,
+      resolvedOptions.manualPagination,
+      resolvedOptions.enableVirtualization,
+      expandAfterPaging(),
+      expandAfterPaging() ? table.getState().expanded : null,
+      resolvedOptions.getRowCanExpand,
+    ],
     (preModel: RowModel<TData>) => {
       if (resolvedOptions.manualPagination) return preModel
 
@@ -1580,18 +1575,19 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       const lastPage =
         pageSize > 0 ? Math.max(0, Math.ceil(preModel.rows.length / pageSize) - 1) : 0
       const safePageIndex = Math.min(Math.max(0, pageIndex), lastPage)
-      const start = safePageIndex * pageSize
+      const start = safePageIndex === 0 ? 0 : safePageIndex * pageSize
       const end = start + pageSize
       const paginated = preModel.rows.slice(start, end)
 
-      const rowsById: Record<string, Row<TData>> = {}
-      for (const row of paginated) {
-        rowsById[row.id] = row
-      }
-
-      return { rows: paginated, flatRows: paginated, rowsById }
+      return expandAfterPaging() ? expandNested(indexRows(paginated, true)) : indexRows(paginated)
     },
     { key: 'getPaginationRowModel' },
+  )
+  table.getPaginationRowModel = withRowModel(
+    table,
+    () => resolvedOptions.getPaginationRowModel,
+    table.getPaginationRowModel,
+    () => resolvedOptions.manualPagination,
   )
 
   // Final row model = paginated
@@ -1607,14 +1603,33 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     return row
   }
 
-  // Pre-expanded and pre-grouped models. Pre-grouped = the sorted model
-  // (grouping runs after sorting), matching the `getGroupedRowModel` pipeline.
-  table.getPreExpandedRowModel = table.getSortedRowModel
-  table.getPreGroupedRowModel = table.getSortedRowModel
-
   // ---------------------------------------------------------------------------
   // Commit Coordinator (Task #10)
   // ---------------------------------------------------------------------------
+
+  // Pending row objects are immutable snapshots; cancel restores only the active cell.
+  let priorDraft: Record<string, unknown> | undefined
+  function clearEditSnapshots() {
+    priorDraft = undefined
+    rowEditing.clearSnapshots()
+  }
+  function restoreDraft(
+    editing: EditingState,
+    rowId: string,
+    columnId: string,
+    snapshot?: Record<string, unknown>,
+  ) {
+    const pending = { ...editing.pendingValues }
+    const row = { ...pending[rowId] }
+    if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, columnId)) {
+      row[columnId] = snapshot[columnId]
+    } else {
+      delete row[columnId]
+    }
+    if (Object.keys(row).length) pending[rowId] = row
+    else delete pending[rowId]
+    return pending
+  }
 
   const setCommitsSlice = (next: CommitsSlice) => {
     table.setState((old: TableState) => ({ ...old, commits: next }))
@@ -1651,14 +1666,18 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       },
     },
     {
-      onCommit: resolvedOptions.onCommit as CoordinatorOptions['onCommit'],
-      resolveColumnCommit: (columnId: string) => {
-        const col = table.getColumn(columnId)
-        type ColDefWithCommit = ColumnDef<TData> & { commit?: CoordinatorOptions['onCommit'] }
-        const def = col?.columnDef as ColDefWithCommit | undefined
-        return def?.commit
+      get onCommit() {
+        return table.options.onCommit as CoordinatorOptions['onCommit']
       },
-      rowCommitRetryMode: resolvedOptions.rowCommitRetryMode ?? 'failed',
+      resolveColumnCommit: (columnId: string) => {
+        const commit = table.getColumn(columnId)?.columnDef.commit
+        // Each override owns exactly one patch, even when several cells share a column.
+        return commit ? ([patch]) => commit(patch as CellPatch<TData>) : undefined
+      },
+      canRetry: (rowId, values) => !getEditErrors(table, { [rowId]: values })[rowId],
+      get rowCommitRetryMode() {
+        return table.options.rowCommitRetryMode ?? 'failed'
+      },
     },
   )
 
@@ -1666,17 +1685,16 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
 
   // Wire new table methods (override the literal stubs)
   table.getCellRenderValue = (rowId: string, columnId: string) => {
-    const status = commitCoordinator.getCellStatus(rowId, columnId)
-    if (status !== 'idle') {
-      return commitCoordinator.getRenderValue(rowId, columnId)
+    const row = table.getState().editing.pendingValues[rowId]
+    if (row && Object.prototype.hasOwnProperty.call(row, columnId)) return row[columnId]
+    if (
+      commitCoordinator.getCellStatus(rowId, columnId) === 'idle' &&
+      table.getFormula(rowId, columnId)
+    ) {
+      return table.getState().formulas.computedValues[formulaCellKey(rowId, columnId)]
     }
-    try {
-      return table.getRow(rowId, true).getValue(columnId)
-    } catch {
-      return undefined
-    }
+    return commitCoordinator.getRenderValue(rowId, columnId)
   }
-
   table.getCellStatus = (rowId: string, columnId: string) =>
     commitCoordinator.getCellStatus(rowId, columnId)
 
@@ -1687,33 +1705,14 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     commitCoordinator.getRecord(rowId, columnId)?.conflictWith
 
   table.commit = async () => {
-    // When autoCommit is true, the coordinator has already fired everything;
-    // there's nothing buffered. When autoCommit is false, the existing
-    // pendingValues from the editing slice are flushed through the coordinator.
-    const editing = table.getState().editing
-    const pendingValues: Record<string, Record<string, unknown>> = editing.pendingValues ?? {}
-    const patches: Omit<CellPatch, 'signal' | 'row'>[] = []
-    for (const rowId of Object.keys(pendingValues)) {
-      for (const colId of Object.keys(pendingValues[rowId]!)) {
-        let previousValue: unknown
-        try {
-          previousValue = table.getRow(rowId, true).getValue(colId)
-        } catch {
-          previousValue = undefined
-        }
-        patches.push({
-          rowId,
-          columnId: colId,
-          value: pendingValues[rowId]![colId],
-          previousValue,
-        })
-      }
-    }
-    if (patches.length === 0) return
-    await commitCoordinator.dispatch(patches)
-    table.setEditing((old: EditingState) => ({ ...old, pendingValues: {} }))
-  }
+    const pendingValues = table.getState().editing.pendingValues
+    if (!Object.keys(pendingValues).length || !table.isValid()) return
 
+    // Transfer ownership before invoking user code. Settlements must never
+    // clear later edits, including edits back to the same submitted value.
+    table.discardAllPending()
+    await submitChanges(table, pendingValues)
+  }
   table.retryCommit = async (rowId: string, columnId: string) => {
     await commitCoordinator.retry(rowId, columnId)
   }
@@ -1739,149 +1738,20 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
     }
   }
 
-  const resolveClipboardOptions = (options?: {
-    delimiter?: string
-    rowDelimiter?: string
-    includeHeaders?: boolean
-  }) => ({
-    delimiter: options?.delimiter ?? '\t',
-    rowDelimiter: options?.rowDelimiter ?? '\n',
-    includeHeaders: options?.includeHeaders ?? false,
-  })
-
-  const buildCopiedCells = (
-    rows: Row<TData>[],
-    columns: Column<TData, unknown>[],
-  ): { rowId: string; columnId: string; value: unknown }[] =>
-    rows.flatMap((row) =>
-      columns.map((column) => ({
-        rowId: row.id,
-        columnId: column.id,
-        value: row.getValue(column.id),
-      })),
-    )
-
-  table.copyToClipboard = (options?: {
-    delimiter?: string
-    rowDelimiter?: string
-    includeHeaders?: boolean
-  }) => {
-    const resolved = resolveClipboardOptions(options)
-    const rowModel = table.getRowModel()
-    const visibleColumns = table.getVisibleLeafColumns()
-    const range = table.getCellSelectionRange()
-
-    let rows: Row<TData>[] = []
-    let columns: Column<TData, unknown>[] = []
-
-    if (range) {
-      const normalized = normalizeCellRange(range)
-      rows = rowModel.rows.slice(normalized.top, normalized.bottom + 1)
-      columns = visibleColumns.slice(normalized.left, normalized.right + 1)
-    } else {
-      const selection = table.getState().rowSelection
-      rows = rowModel.rows.filter((row: Row<TData>) => selection[row.id])
-      columns = visibleColumns
-
-      if (rows.length === 0) {
-        const focusedCell = table.getFocusedCell()
-        if (focusedCell) {
-          const row = rowModel.rows[focusedCell.rowIndex]
-          const column = visibleColumns[focusedCell.columnIndex]
-          if (row && column) {
-            rows = [row]
-            columns = [column]
-          }
-        }
-      }
-    }
-
-    if (rows.length === 0 || columns.length === 0) {
-      return ''
-    }
-
-    const text = serializeCells(rows, columns, resolved)
-    table.events.emit('clipboard:copy', {
-      text,
-      cells: buildCopiedCells(rows, columns),
-    })
-    return text
-  }
+  table.copyToClipboard = (options?: ClipboardOptions) =>
+    prepareClipboardCut(table, options)?.text ?? ''
 
   table.pasteFromClipboard = (
     text: string,
     targetRowId: string,
     targetColumnId: string,
-    options?: {
-      delimiter?: string
-      rowDelimiter?: string
-      includeHeaders?: boolean
-    },
-  ) => {
-    const resolved = resolveClipboardOptions(options)
-    const data = parseClipboardText(text, resolved)
-    if (data.length === 0) return
+    options?: ClipboardOptions,
+  ) => pasteClipboardText(table, text, targetRowId, targetColumnId, options)
 
-    const pastedCells = applyCellPaste(
-      table,
-      data,
-      targetRowId,
-      targetColumnId,
-      table.getRowModel().rows,
-      table.getVisibleLeafColumns(),
-    )
-
-    table.events.emit('clipboard:paste', {
-      text,
-      cells: pastedCells,
-    })
-  }
-
-  table.cutCells = (options?: {
-    delimiter?: string
-    rowDelimiter?: string
-    includeHeaders?: boolean
-  }) => {
-    const text = table.copyToClipboard(options)
-    if (!text) return text
-
-    const range = table.getCellSelectionRange()
-    const rowModel = table.getRowModel()
-    const visibleColumns = table.getVisibleLeafColumns()
-    let rows: Row<TData>[] = []
-    let columns: Column<TData, unknown>[] = []
-
-    if (range) {
-      const normalized = normalizeCellRange(range)
-      rows = rowModel.rows.slice(normalized.top, normalized.bottom + 1)
-      columns = visibleColumns.slice(normalized.left, normalized.right + 1)
-    } else {
-      const focusedCell = table.getFocusedCell()
-      if (focusedCell) {
-        const row = rowModel.rows[focusedCell.rowIndex]
-        const column = visibleColumns[focusedCell.columnIndex]
-        if (row && column) {
-          rows = [row]
-          columns = [column]
-        }
-      }
-    }
-
-    const cutCells = buildCopiedCells(rows, columns)
-    for (const cell of cutCells) {
-      const column = table.getColumn(cell.columnId)
-      if ((column?.columnDef as { editable?: boolean } | undefined)?.editable === false) {
-        continue
-      }
-      table.setPendingValue(cell.rowId, cell.columnId, '')
-    }
-
-    table.events.emit('clipboard:cut', {
-      text,
-      cells: cutCells,
-    })
-
-    return text
+  table.cutCells = (options?: ClipboardOptions) => {
+    const cut = prepareClipboardCut(table, options)
+    cut?.commit()
+    return cut?.text ?? ''
   }
 
   // ---------------------------------------------------------------------------
@@ -1892,10 +1762,7 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
   // their real engines — mirroring the commit-coordinator overrides above.
   // ---------------------------------------------------------------------------
 
-  // Undo/redo wraps table.setPendingValue, so it MUST be installed before the
-  // formula and fill engines (which write through setPendingValue) so their
-  // writes are tracked. Only wired when explicitly enabled — otherwise the
-  // no-op stubs remain (undo/redo stays inert).
+  // Track user drafts and bulk edits only. Formula output is computed separately.
   if (resolvedOptions.enableUndoRedo) {
     const undoRedo = createUndoRedoIntegration(table, {
       undoStackSize: resolvedOptions.undoStackSize,
@@ -1955,19 +1822,29 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
       table,
       sourceRange,
       targetRange,
-      table.getRowModel().rows,
+      getInteractionRows<TData>(table),
       table.getVisibleLeafColumns(),
     )
   }
 
-  // Formula engine. Bound AFTER undo/redo wraps setPendingValue so computed
-  // writes are undoable. cell.getValue() surfaces the computed value for any
-  // raw cell whose value starts with '='.
+  // Publish one immutable result snapshot per recalculation, outside editing.
   const formulaEngine = new FormulaEngine(table)
-  table.setFormula = (rowId, columnId, formula) =>
+  const publishFormulas = () => {
+    const snapshot = formulaEngine.getSnapshot()
+    table.setState((state: TableState) => ({
+      ...state,
+      formulas: { ...state.formulas, ...snapshot },
+    }))
+  }
+  table.setFormula = (rowId, columnId, formula) => {
     formulaEngine.setFormula(rowId, columnId, formula)
+    publishFormulas()
+  }
   table.getFormula = (rowId, columnId) => formulaEngine.getFormula(rowId, columnId)
-  table.evaluateFormulas = () => formulaEngine.evaluateAll()
+  table.evaluateFormulas = () => {
+    formulaEngine.evaluateAll()
+    publishFormulas()
+  }
 
   return table
 }
@@ -1975,96 +1852,6 @@ export function createTable<TData extends RowData>(options: TableOptions<TData>)
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function defaultCompare(a: unknown, b: unknown): number {
-  if (a === b) return 0
-  if (a == null) return -1
-  if (b == null) return 1
-
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b)
-  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime()
-  if (typeof a === 'boolean' && typeof b === 'boolean') return a === b ? 0 : a ? 1 : -1
-
-  return String(a).localeCompare(String(b))
-}
-
-function rowPassesFilters<TData extends RowData>(
-  table: Table<TData>,
-  row: Row<TData>,
-  columnFilters: ColumnFiltersState,
-  globalFilter: unknown,
-): boolean {
-  return (
-    rowPassesColumnFilters(table, row, columnFilters) &&
-    rowPassesGlobalFilter(table, row, globalFilter)
-  )
-}
-
-function rowPassesColumnFilters<TData extends RowData>(
-  table: Table<TData>,
-  row: Row<TData>,
-  columnFilters: ColumnFiltersState,
-): boolean {
-  for (const filter of columnFilters) {
-    // T1-05: Skip invalid column IDs silently
-    const column = table.getColumn(filter.id)
-    if (!column) continue
-
-    const filterFn = column.getFilterFn()
-
-    if (filterFn) {
-      // T1-09: Wrap user-provided filterFn in try-catch
-      try {
-        if (!filterFn(row, filter.id, filter.value, () => {})) {
-          return false
-        }
-        continue
-      } catch (err) {
-        console.error(
-          `[yable E010] filterFn threw for column "${filter.id}", row "${row.id}":`,
-          err,
-        )
-        continue // safe default: include the row for this filter
-      }
-    }
-
-    const value = row.getValue(filter.id)
-    if (Array.isArray(filter.value)) {
-      if (!filter.value.some((candidate: unknown) => value === candidate)) {
-        return false
-      }
-      continue
-    }
-
-    // Default string include filter
-    if (
-      !String(value ?? '')
-        .toLowerCase()
-        .includes(String(filter.value ?? '').toLowerCase())
-    ) {
-      return false
-    }
-  }
-
-  return true
-}
-
-function rowPassesGlobalFilter<TData extends RowData>(
-  table: Table<TData>,
-  row: Row<TData>,
-  globalFilter: unknown,
-): boolean {
-  if (!globalFilter) return true
-
-  const searchStr = String(globalFilter).toLowerCase()
-  return table.getAllLeafColumns().some((col: Column<TData, unknown>) => {
-    const value = row.getValue(col.id)
-    return String(value ?? '')
-      .toLowerCase()
-      .includes(searchStr)
-  })
-}
 
 function createTreeNodeRow<TData extends RowData>(
   table: Table<TData>,
@@ -2087,46 +1874,50 @@ function createTreeNodeComparator<TData extends RowData>(
     return row
   }
 
-  return (a, b) => compareRowsBySorting(table, getRow(a), getRow(b), sorting)
+  const compare = createRowComparator(table, sorting)
+  return (a, b) => compare(getRow(a), getRow(b))
 }
 
-function compareRowsBySorting<TData extends RowData>(
-  table: Table<TData>,
-  a: Row<TData>,
-  b: Row<TData>,
-  sorting: SortingState,
-): number {
-  for (const sort of sorting) {
-    // T1-05: Skip invalid column IDs silently
-    const column = table.getColumn(sort.id)
-    if (!column) continue
-
-    // Custom sort function
-    const sortFn = column.getSortingFn()
-    if (sortFn) {
-      // T1-09: Wrap user-provided sortFn in try-catch
-      try {
-        const result = sortFn(a, b, sort.id)
-        if (result !== 0) return sort.desc ? -result : result
-        continue
-      } catch (err) {
-        console.error(`[yable E011] sortingFn threw for column "${sort.id}":`, err)
-        continue // safe default: treat as equal
-      }
+function createRowComparator<TData extends RowData>(table: Table<TData>, sorting: SortingState) {
+  const comparisons = sorting.flatMap(({ id, desc }) => {
+    const column = table.getColumn(id)
+    if (!column?.getCanSort()) return []
+    const fn = column.getSortingFn()
+    const compareValues = getValueComparator(fn)
+    const { invertSorting, sortUndefined } = column.columnDef
+    const direction = desc !== Boolean(invertSorting) ? -1 : 1
+    const keys = new Map<Row<TData>, unknown>()
+    const key = (row: Row<TData>) => {
+      if (!keys.has(row)) keys.set(row, row.getValue(id))
+      return keys.get(row)
     }
-
-    // Default comparison
-    const aVal = a.getValue(sort.id)
-    const bVal = b.getValue(sort.id)
-    const result = defaultCompare(aVal, bVal)
-    if (result !== 0) return sort.desc ? -result : result
+    return [
+      (a: Row<TData>, b: Row<TData>): number => {
+        try {
+          if (sortUndefined) {
+            const missingA = key(a) === undefined
+            const missingB = key(b) === undefined
+            if (missingA && missingB) return 0
+            if (missingA !== missingB) {
+              const side = missingA ? 1 : -1
+              if (sortUndefined === 'first') return -side
+              if (sortUndefined === 'last') return side
+              return side * sortUndefined * direction
+            }
+          }
+          return direction * (compareValues ? compareValues(key(a), key(b)) : fn(a, b, id))
+        } catch (err) {
+          console.error(`[yable E011] sortingFn threw for column "${id}":`, err)
+          return 0
+        }
+      },
+    ]
+  })
+  return (a: Row<TData>, b: Row<TData>) => {
+    for (const compare of comparisons) {
+      const result = compare(a, b)
+      if (result) return result
+    }
+    return 0
   }
-  return 0
-}
-
-function escapeCSV(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-    return `"${value.replace(/"/g, '""')}"`
-  }
-  return value
 }

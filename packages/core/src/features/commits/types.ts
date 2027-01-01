@@ -61,11 +61,10 @@ export type CommitResult = void | {
 }
 
 /**
- * The signature of the table-level `onCommit` option and per-column `commit`
- * override.
+ * Table-level batch handler. Column overrides receive a single CellPatch.
  */
 export type OnCommitFn<TData extends RowData = RowData> = (
-  patches: CellPatch<TData>[]
+  patches: CellPatch<TData>[],
 ) => Promise<CommitResult> | CommitResult
 
 // ---------------------------------------------------------------------------
@@ -83,6 +82,8 @@ export interface CommitRecord {
   previousValue: unknown
   /** Monotonic per-table. Stale settlements are dropped. */
   opId: number
+  /** Shared by cells in a handler batch when whole-row retry is enabled. */
+  batchId?: number
   /** Only set when status === 'error'. */
   errorMessage?: string
   /** Only set when status === 'conflict'. The new saved value we collided with. */

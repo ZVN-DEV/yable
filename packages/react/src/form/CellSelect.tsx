@@ -27,8 +27,7 @@ export function CellSelect<TData extends RowData, TValue>({
   const isAlwaysEditable = cell.getIsAlwaysEditable()
   const isRowEditing = table.isRowEditing(row.id)
 
-  const pending = table.getPendingValue(row.id, column.id)
-  const currentValue = pending !== undefined ? pending : cell.getValue()
+  const currentValue = table.getCellRenderValue(row.id, column.id)
 
   // Track the deferred-commit timer so we can cancel it if the component
   // unmounts before the macrotask fires (otherwise commitEdit would run

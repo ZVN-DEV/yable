@@ -17,24 +17,23 @@ export interface FillHandleProps {
  * Renders a small accent-colored square at the bottom-right corner of a cell.
  * The user drags this to auto-fill adjacent cells (like Excel/Google Sheets).
  */
-export function FillHandle({
-  rowIndex,
-  columnIndex,
-  onMouseDown,
-}: FillHandleProps) {
+export function FillHandle({ rowIndex, columnIndex, onMouseDown }: FillHandleProps) {
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
       onMouseDown(rowIndex, columnIndex, e)
     },
-    [rowIndex, columnIndex, onMouseDown]
+    [rowIndex, columnIndex, onMouseDown],
   )
 
   return (
     <div
       className="yable-fill-handle"
+      style={{ touchAction: 'none' }}
+      onPointerDown={handleMouseDown}
       onMouseDown={handleMouseDown}
+      onClick={(event) => event.stopPropagation()}
       role="presentation"
       aria-hidden="true"
       title="Drag to fill"

@@ -1,13 +1,24 @@
 // @zvndev/yable-core — Undo/Redo Feature
 // Configurable undo/redo stack for cell value changes.
 
-import type { RowData, Table } from '../types'
+import type { RowData, Table, Row, Column, ColumnDefExtensions } from '../types'
+import { canCellEnterEditMode } from './keyboardNavigation'
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
+interface RangeChange {
+  rowId: string
+  columnId: string
+  value: unknown
+  wasPending: boolean
+  previous: unknown
+}
+
 export interface UndoAction {
+  /** When present the action represents one entire spreadsheet gesture. */
+  changes?: RangeChange[]
   type: 'cell-edit'
   rowId: string
   columnId: string
@@ -96,6 +107,84 @@ export class UndoStack {
 // Integration helpers
 // ---------------------------------------------------------------------------
 
+const history = new WeakMap<object, UndoStack>()
+
+export function acceptsRangeValue<TData extends RowData>(
+  table: Table<TData>,
+  row: Row<TData>,
+  column: Column<TData, unknown>,
+  value: unknown,
+): boolean {
+  try {
+    if (!canCellEnterEditMode(table, row, column)) return false
+    const config = (column.columnDef as Partial<ColumnDefExtensions<TData>>).editConfig
+    return !config?.validate?.(value, row)
+  } catch {
+    return false
+  }
+}
+
+function publishRange<TData extends RowData>(
+  table: Table<TData>,
+  changes: RangeChange[],
+  undo = false,
+) {
+  table.setEditing((old) => {
+    const pendingValues = { ...old.pendingValues }
+    const touched = new Set<string>()
+    for (const { rowId, columnId, value, previous, wasPending } of changes) {
+      if (!touched.has(rowId)) {
+        Object.defineProperty(pendingValues, rowId, {
+          value: { ...old.pendingValues[rowId] },
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        })
+        touched.add(rowId)
+      }
+      const draft = pendingValues[rowId]!
+      if (undo && !wasPending) delete draft[columnId]
+      else
+        Object.defineProperty(draft, columnId, {
+          value: undo ? previous : value,
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        })
+    }
+    for (const id of touched) if (!Object.keys(pendingValues[id]!).length) delete pendingValues[id]
+    return { ...old, pendingValues }
+  })
+}
+
+/** Publish validated changes once and remember the exact previous draft, including absent keys. */
+export function stageRange<TData extends RowData>(
+  table: Table<TData>,
+  cells: { rowId: string; columnId: string; value: unknown }[],
+) {
+  if (!cells.length) return
+  const drafts = table.getState().editing.pendingValues
+  const changes = cells.map((cell) => {
+    const draft = drafts[cell.rowId]
+    return {
+      ...cell,
+      previous: draft?.[cell.columnId],
+      wasPending: !!draft && Object.prototype.hasOwnProperty.call(draft, cell.columnId),
+    }
+  })
+  const first = changes[0]!
+  history.get(table)?.push({
+    type: 'cell-edit',
+    rowId: first.rowId,
+    columnId: first.columnId,
+    oldValue: first.previous,
+    newValue: first.value,
+    timestamp: Date.now(),
+    changes,
+  })
+  publishRange(table, changes)
+}
+
 /**
  * Creates an UndoStack instance and wires it into the table's setPendingValue
  * so that every cell edit is automatically tracked.
@@ -113,6 +202,7 @@ export function createUndoRedoIntegration<TData extends RowData>(
 } {
   const maxSize = options?.undoStackSize ?? 50
   const stack = new UndoStack(maxSize)
+  history.set(table, stack)
 
   // Store the original setPendingValue so we can wrap it
   const originalSetPendingValue = table.setPendingValue.bind(table)
@@ -145,12 +235,34 @@ export function createUndoRedoIntegration<TData extends RowData>(
     originalSetPendingValue(rowId, columnId, value)
   }
 
+  // Replaying an old gesture must not restore writes after permission changes.
+  // Dropping a draft during undo does not submit a value for validation.
+  function canReplay(changes: RangeChange[], undo = false) {
+    const rows = table.getCoreRowModel().rowsById
+    return changes.every((change) => {
+      if (undo && !change.wasPending) return true
+      const row = rows[change.rowId]
+      const column = table.getColumn(change.columnId)
+      return (
+        row &&
+        column &&
+        acceptsRangeValue(table, row, column, undo ? change.previous : change.value)
+      )
+    })
+  }
+
   const undo = () => {
     const action = stack.undo()
     if (!action) return
 
+    if (action.changes && !canReplay(action.changes, true)) {
+      stack.redo()
+      return
+    }
+
     // Apply the old value
-    originalSetPendingValue(action.rowId, action.columnId, action.oldValue)
+    if (action.changes) publishRange(table, action.changes, true)
+    else originalSetPendingValue(action.rowId, action.columnId, action.oldValue)
 
     // Emit undo event
     table.events.emit('undo', {
@@ -163,8 +275,14 @@ export function createUndoRedoIntegration<TData extends RowData>(
     const action = stack.redo()
     if (!action) return
 
+    if (action.changes && !canReplay(action.changes)) {
+      stack.undo()
+      return
+    }
+
     // Apply the new value
-    originalSetPendingValue(action.rowId, action.columnId, action.newValue)
+    if (action.changes) publishRange(table, action.changes)
+    else originalSetPendingValue(action.rowId, action.columnId, action.newValue)
 
     // Emit redo event
     table.events.emit('redo', {

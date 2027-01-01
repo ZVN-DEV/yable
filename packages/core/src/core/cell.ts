@@ -1,5 +1,6 @@
 // @zvndev/yable-core — Cell Model
 
+import { formulaCellKey } from '../features/formulas/engine'
 import type {
   RowData,
   Cell,
@@ -23,20 +24,10 @@ export function createCell<TData extends RowData, TValue = unknown>(
     column,
 
     getValue: () => {
-      // Check for formula computed value first
-      const rawValue = row.getValue(columnId)
-      if (
-        typeof rawValue === 'string' &&
-        rawValue.startsWith('=') &&
-        typeof table.getFormula === 'function'
-      ) {
-        // Formula cell: get computed value from pending values
-        const pendingValue = table.getPendingValue(row.id, columnId)
-        if (pendingValue !== undefined) {
-          return pendingValue as TValue
-        }
+      if (table.getFormula?.(row.id, columnId)) {
+        return table.getState().formulas.computedValues[formulaCellKey(row.id, columnId)] as TValue
       }
-      return rawValue as TValue
+      return row.getValue(columnId) as TValue
     },
 
     renderValue: () => {

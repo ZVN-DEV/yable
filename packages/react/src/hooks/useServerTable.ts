@@ -82,6 +82,15 @@ export interface ServerTableController<TData extends RowData> {
   updateRow: (rowId: string, patch: Partial<TData>) => Promise<void>
 }
 
+interface PendingWrite<TData> {
+  rowId: string
+  values: Partial<TData>
+  abort: AbortController
+  fields: Set<keyof TData>
+  previous: Partial<TData>
+  concurrent: boolean
+}
+
 export function useServerTable<TData extends RowData>({
   fetchData,
   updateRow,
@@ -110,6 +119,16 @@ export function useServerTable<TData extends RowData>({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const rowsRef = useRef(rows)
+  const writes = useRef(new Map<string, Set<PendingWrite<TData>>>())
+  // Track saves started after the current read, even if a save settles first.
+  const replacement = useRef<Set<PendingWrite<TData>> | null>(null)
+  const cancelWrites = useCallback(() => {
+    for (const pending of writes.current.values()) {
+      for (const write of pending) write.abort.abort()
+    }
+    writes.current.clear()
+  }, [])
   const cursorRef = useRef(cursor)
   const fetchDataRef = useRef(fetchData)
   const updateRowRef = useRef(updateRow)
@@ -119,12 +138,16 @@ export function useServerTable<TData extends RowData>({
       getRowId?.(row, index) ?? String((row as { id?: unknown }).id ?? index),
     [getRowId],
   )
+  const rowIdRef = useRef(resolveRowId)
+  rowIdRef.current = resolveRowId
 
   const runFetch = useCallback(
     async (mode: 'replace' | 'append') => {
       abortRef.current?.abort()
       const abort = new AbortController()
       abortRef.current = abort
+      const newer = mode === 'replace' ? new Set<PendingWrite<TData>>() : null
+      replacement.current = newer
       setLoading(true)
       setError(null)
 
@@ -139,7 +162,52 @@ export function useServerTable<TData extends RowData>({
         })
         if (abort.signal.aborted) return
 
-        setRows((prev) => (mode === 'append' ? [...prev, ...result.rows] : result.rows))
+        let incoming = result.rows
+        if (newer) {
+          for (const [rowId, pending] of writes.current) {
+            for (const write of pending) {
+              if (newer.has(write)) continue
+              pending.delete(write)
+              write.abort.abort()
+              setError(
+                new Error(
+                  `Save cancelled: the results were refreshed while saving row "${rowId}".`,
+                ),
+              )
+            }
+            if (!pending.size) writes.current.delete(rowId)
+          }
+          if (newer.size) {
+            const index = new Map(incoming.map((row, i) => [rowIdRef.current(row, i), i]))
+            incoming = [...incoming]
+            for (const write of newer) {
+              if (write.abort.signal.aborted) continue
+              const i = index.get(write.rowId)
+              if (i === undefined) {
+                const pending = writes.current.get(write.rowId)
+                if (pending?.delete(write)) {
+                  if (!pending.size) writes.current.delete(write.rowId)
+                  write.abort.abort()
+                  setError(
+                    new Error(`Save cancelled: row "${write.rowId}" is no longer in the results.`),
+                  )
+                }
+                continue
+              }
+              const row = incoming[i]!
+              // A rejected write must restore the fresh server fields, not
+              // the stale snapshot displayed when the request began.
+              write.previous = row
+              const next = { ...row }
+              for (const field of write.fields) {
+                if (field in write.values) next[field] = write.values[field]!
+              }
+              incoming[i] = next
+            }
+          }
+        }
+        rowsRef.current = mode === 'append' ? [...rowsRef.current, ...incoming] : incoming
+        setRows(rowsRef.current)
         setCursor(result.cursor ?? null)
         setHasMore((prev) => result.hasMore ?? prev)
         setRowCount((prev) => result.rowCount ?? prev)
@@ -147,6 +215,7 @@ export function useServerTable<TData extends RowData>({
       } catch (nextError) {
         if (!abort.signal.aborted) setError(nextError)
       } finally {
+        if (replacement.current === newer) replacement.current = null
         if (!abort.signal.aborted) setLoading(false)
       }
     },
@@ -161,37 +230,84 @@ export function useServerTable<TData extends RowData>({
 
   const patchRow = useCallback(
     async (rowId: string, patch: Partial<TData>) => {
-      const previousRow = rows.find((row, index) => resolveRowId(row, index) === rowId)
-      setRows((prev) =>
-        prev.map((row, index) => (resolveRowId(row, index) === rowId ? { ...row, ...patch } : row)),
-      )
+      const matches = (row: TData, index: number) => resolveRowId(row, index) === rowId
+      const previousRow = rowsRef.current.find(matches)
+      function merge(changes: Partial<TData>, restore?: Set<keyof TData>) {
+        rowsRef.current = rowsRef.current.map((row, index) => {
+          if (!matches(row, index)) return row
+          const next = { ...row, ...changes }
+          restore?.forEach((field) => {
+            if (!(field in changes)) delete next[field]
+          })
+          return next
+        })
+        setRows(rowsRef.current)
+      }
 
-      if (!updateRowRef.current) return
+      const pending = writes.current.get(rowId) ?? new Set<PendingWrite<TData>>()
+      const write: PendingWrite<TData> = {
+        rowId,
+        values: patch,
+        abort: new AbortController(),
+        fields: new Set(Object.keys(patch) as (keyof TData)[]),
+        previous: previousRow ? { ...previousRow } : {},
+        concurrent: pending.size > 0,
+      }
 
-      const abort = new AbortController()
+      // Transfer ownership and the last confirmed value, not an optimistic snapshot.
+      for (const older of pending) {
+        older.concurrent = true
+        for (const field of write.fields) {
+          if (!older.fields.delete(field)) continue
+          if (field in older.previous) write.previous[field] = older.previous[field]
+          else delete write.previous[field]
+        }
+        if (!older.fields.size) {
+          pending.delete(older)
+          older.abort.abort()
+        }
+      }
+
+      merge(patch)
+      replacement.current?.add(write)
+      if (!updateRowRef.current) {
+        if (!pending.size) writes.current.delete(rowId)
+        return
+      }
+      pending.add(write)
+      writes.current.set(rowId, pending)
+
+      function ownedFields(source: Partial<TData>) {
+        const changes: Partial<TData> = {}
+        for (const field of write.fields) {
+          if (field in source) changes[field] = source[field]
+        }
+        return changes
+      }
+
       try {
         const result = await updateRowRef.current({
           rowId,
           patch,
           previousRow,
-          signal: abort.signal,
+          signal: write.abort.signal,
         })
-        if (!result) return
-        setRows((prev) =>
-          prev.map((row, index) =>
-            resolveRowId(row, index) === rowId ? ({ ...row, ...result } as TData) : row,
-          ),
-        )
+        if (!result || write.abort.signal.aborted) return
+        // Full server rows can include stale copies of another request's fields.
+        const confirmed = write.concurrent ? ownedFields(result) : result
+        write.values = { ...patch, ...confirmed }
+        merge(confirmed)
       } catch (nextError) {
+        replacement.current?.delete(write)
+        if (write.abort.signal.aborted) return
         setError(nextError)
-        if (previousRow) {
-          setRows((prev) =>
-            prev.map((row, index) => (resolveRowId(row, index) === rowId ? previousRow : row)),
-          )
-        }
+        if (previousRow) merge(ownedFields(write.previous), write.fields)
+      } finally {
+        pending.delete(write)
+        if (!pending.size && writes.current.get(rowId) === pending) writes.current.delete(rowId)
       }
     },
-    [resolveRowId, rows],
+    [resolveRowId],
   )
 
   useEffect(() => {
@@ -211,7 +327,22 @@ export function useServerTable<TData extends RowData>({
     cursorRef.current = cursor
   }, [cursor])
 
-  useEffect(() => () => abortRef.current?.abort(), [])
+  useEffect(
+    () => () => {
+      abortRef.current?.abort()
+      replacement.current = null
+      cancelWrites()
+    },
+    [cancelWrites],
+  )
+
+  function resetQuery() {
+    if (tableOptions.autoResetPageIndex !== false) {
+      setPagination((prev) => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }))
+    }
+    setCursor(null)
+    setHasMore(true)
+  }
 
   const table = useTable<TData>({
     ...tableOptions,
@@ -230,18 +361,15 @@ export function useServerTable<TData extends RowData>({
     },
     onSortingChange: (updater: Updater<SortingState>) => {
       setSorting((prev) => functionalUpdate(updater, prev))
-      setCursor(null)
-      setHasMore(true)
+      resetQuery()
     },
     onColumnFiltersChange: (updater: Updater<ColumnFiltersState>) => {
       setColumnFilters((prev) => functionalUpdate(updater, prev))
-      setCursor(null)
-      setHasMore(true)
+      resetQuery()
     },
     onGlobalFilterChange: (updater: Updater<string>) => {
       setGlobalFilter((prev) => functionalUpdate(updater, prev))
-      setCursor(null)
-      setHasMore(true)
+      resetQuery()
     },
     onPaginationChange: (updater: Updater<PaginationState>) => {
       setPagination((prev) => functionalUpdate(updater, prev))

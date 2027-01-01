@@ -1,6 +1,6 @@
-# API Reference
+# Core API reference
 
-Complete reference for all public exports from `@zvndev/yable-core`.
+The exports in `@zvndev/yable-core` work with or without React.
 
 ---
 

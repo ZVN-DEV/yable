@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react'
 import {
   canCellEnterEditMode,
   getFirstKeyboardCell,
+  getLastKeyboardCell,
   getResolvedFocusedCell,
   type KeyboardNavigationCell,
   type RowData,
@@ -34,7 +35,7 @@ export function useKeyboardNavigation<TData extends RowData>(
       const element = getCellElement(container, cell)
       if (!element) return false
 
-      element.scrollIntoView({
+      element.scrollIntoView?.({
         block: 'nearest',
         inline: 'nearest',
       })
@@ -53,7 +54,12 @@ export function useKeyboardNavigation<TData extends RowData>(
       if (!enabled || table.options.enableKeyboardNavigation === false) return
 
       const target = event.target as HTMLElement | null
-      if (isEditableTarget(target)) return
+      if (target?.matches('[data-yable-sort]') && event.key === 'ArrowDown') {
+        event.preventDefault()
+        containerRef?.current?.querySelector<HTMLElement>('td[tabindex="0"]')?.focus()
+        return
+      }
+      if (event.defaultPrevented || event.isComposing || isEditableTarget(target)) return
 
       const ctrlKey = event.ctrlKey || event.metaKey
       if (handleUndoRedoShortcut(event, table, ctrlKey)) return
@@ -63,6 +69,24 @@ export function useKeyboardNavigation<TData extends RowData>(
       switch (event.key) {
         case 'ArrowUp':
           event.preventDefault()
+          if (
+            !ctrlKey &&
+            currentFocusedCell?.rowIndex === 0 &&
+            target?.matches('td[data-column-id]')
+          ) {
+            const id = target.dataset.columnId!
+            const headers =
+              containerRef?.current?.querySelectorAll<HTMLElement>('th[data-column-id]')
+            const sort =
+              headers &&
+              Array.from(headers)
+                .find((header) => header.dataset.columnId === id)
+                ?.querySelector<HTMLElement>('[data-yable-sort]')
+            if (sort) {
+              sort.focus()
+              return
+            }
+          }
           table.moveFocus({ type: 'arrow', direction: 'up', ctrlKey })
           return
 
@@ -81,10 +105,19 @@ export function useKeyboardNavigation<TData extends RowData>(
           table.moveFocus({ type: 'arrow', direction: 'right', ctrlKey })
           return
 
-        case 'Tab':
+        case 'Tab': {
+          const boundary = event.shiftKey ? getFirstKeyboardCell(table) : getLastKeyboardCell(table)
+          if (
+            !currentFocusedCell ||
+            !boundary ||
+            (boundary.rowIndex === currentFocusedCell.rowIndex &&
+              boundary.columnIndex === currentFocusedCell.columnIndex)
+          )
+            return
           event.preventDefault()
           table.moveFocus({ type: 'tab', shiftKey: event.shiftKey })
           return
+        }
 
         case 'Home':
           event.preventDefault()
@@ -161,6 +194,7 @@ export function useKeyboardNavigation<TData extends RowData>(
     const container = containerRef?.current
     if (!container) return
 
+    if (container.querySelector('[role="menu"]')) return
     const nextFocusedCell = {
       rowIndex: focusedRowIndex,
       columnIndex: focusedColumnIndex,
@@ -170,16 +204,33 @@ export function useKeyboardNavigation<TData extends RowData>(
       return
     }
 
-    const virtualContainer = getVirtualScrollContainer(container)
-    if (!virtualContainer) return
+    const vertical = getVirtualScrollContainer(container)
+    const horizontal = container.querySelector<HTMLElement>('.yable-horizontal-scroll-container')
+    if (!vertical && !horizontal) return
 
-    scrollVirtualRowIntoView(virtualContainer, table, nextFocusedCell.rowIndex)
-
-    const rafId = requestAnimationFrame(() => {
-      focusCellElement(container, nextFocusedCell)
+    // The two windows can commit in different frames. Stop waiting on focus
+    // changes so a late mount cannot steal focus from another control.
+    const observer = new MutationObserver(() => {
+      if (focusCellElement(container, nextFocusedCell)) stop()
     })
-
-    return () => cancelAnimationFrame(rafId)
+    const stop = () => {
+      observer.disconnect()
+      document.removeEventListener('focusin', stop)
+    }
+    observer.observe(container, { childList: true, subtree: true })
+    document.addEventListener('focusin', stop)
+    if (vertical) scrollVirtualRowIntoView(vertical, table, focusedRowIndex)
+    if (horizontal) {
+      const columns = table.getVisibleLeafColumns()
+      const start = columns.slice(0, focusedColumnIndex).reduce((x, col) => x + col.getSize(), 0)
+      const end = start + (columns[focusedColumnIndex]?.getSize() ?? 0)
+      const left = Math.abs(horizontal.scrollLeft)
+      const rtl = horizontal.closest('[dir]')?.getAttribute('dir') === 'rtl'
+      if (start < left || end > left + horizontal.clientWidth) {
+        horizontal.scrollLeft = (rtl ? -1 : 1) * start
+      }
+    }
+    return stop
   }, [
     activeCell,
     containerRef,
@@ -302,10 +353,10 @@ function handleUndoRedoShortcut<TData extends RowData>(
 function isEditableTarget(element: HTMLElement | null): boolean {
   if (!element) return false
 
-  const tagName = element.tagName.toLowerCase()
-  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
-    return true
-  }
-
-  return element.isContentEditable
+  return (
+    element.isContentEditable ||
+    !!element.closest(
+      'input, textarea, select, button, a[href], [contenteditable="true"], [role="menu"], [role="menuitem"], [role="button"], [role="listbox"]',
+    )
+  )
 }

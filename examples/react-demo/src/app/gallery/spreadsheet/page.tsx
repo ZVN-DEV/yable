@@ -1,92 +1,125 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
-import { useTable, Table, useClipboard, createColumnHelper } from '@zvndev/yable-react'
-import { budgetRows, type BudgetRow } from '../_data'
+import { useNarrow } from '../useNarrow'
+import { useMemo, useState } from 'react'
+import { Table, useTable, createColumnHelper } from '@zvndev/yable-react'
+import { FormulaEngine } from '@zvndev/yable-core'
 import { DemoFrame } from '../_chrome'
+import s from '../gallery.module.css'
 
-type SheetRow = BudgetRow & { total: number }
-const col = createColumnHelper<SheetRow>()
-const usd = (v: unknown) => (typeof v === 'number' ? `$${Math.round(v).toLocaleString()}` : '')
-
-export default function SpreadsheetDemo() {
-  // `total` starts at 0 and is driven entirely by the formula engine.
-  const data = useMemo<SheetRow[]>(() => budgetRows.map((r) => ({ ...r, total: 0 })), [])
-
-  const columns = useMemo(
-    () => [
-      col.accessor('category', { header: 'Category', size: 160 }), // A
-      col.accessor('q1', {
-        header: 'Q1',
-        size: 110,
-        editable: true,
-        editConfig: { type: 'number' },
-        cell: (c) => usd(c.getValue()),
-      }), // B
-      col.accessor('q2', {
-        header: 'Q2',
-        size: 110,
-        editable: true,
-        editConfig: { type: 'number' },
-        cell: (c) => usd(c.getValue()),
-      }), // C
-      col.accessor('q3', {
-        header: 'Q3',
-        size: 110,
-        editable: true,
-        editConfig: { type: 'number' },
-        cell: (c) => usd(c.getValue()),
-      }), // D
-      col.accessor('q4', {
-        header: 'Q4',
-        size: 110,
-        editable: true,
-        editConfig: { type: 'number' },
-        cell: (c) => usd(c.getValue()),
-      }), // E
-      col.accessor('total', {
-        header: 'Year total',
-        size: 140,
-        cell: (c) => <strong>{usd(c.getValue())}</strong>,
-        cellStyle: { background: 'rgba(118,216,183,0.10)' },
-      }), // F
-    ],
-    [],
+const lines = [
+  { item: 'Cover stock, 300 gsm', rate: 0.42, fixed: 0 },
+  { item: 'Text stock, 32 pages', rate: 1.65, fixed: 0 },
+  { item: 'Four-color offset', rate: 0.76, fixed: 425 },
+  { item: 'Matte laminate', rate: 0.23, fixed: 95 },
+  { item: 'Saddle stitching', rate: 0.18, fixed: 60 },
+  { item: 'Proof and preflight', rate: 0, fixed: 185 },
+  { item: 'Packing and delivery', rate: 0.11, fixed: 120 },
+]
+type Line = (typeof lines)[number] & { copies: number; amount: number }
+const col = createColumnHelper<Line>()
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const inputs = {
+  size: 155,
+  align: 'right' as const,
+  editable: true,
+  editConfig: { type: 'number' as const },
+}
+const columns = [
+  col.accessor('item', { header: 'Production step', size: 224, enableSorting: false }),
+  col.accessor('rate', {
+    ...inputs,
+    header: 'Per copy',
+    enableSorting: false,
+    cell: (c) => money.format(c.getValue()),
+    cellClassName: (c) => (lines[c.row.index].rate === c.getValue() ? '' : s.changed),
+  }),
+  col.accessor('fixed', {
+    ...inputs,
+    header: 'Setup',
+    cell: (c) => money.format(c.getValue()),
+    cellClassName: (c) => (lines[c.row.index].fixed === c.getValue() ? '' : s.changed),
+  }),
+  col.accessor('copies', { header: 'Copies', align: 'right', size: 100 }),
+  col.accessor('amount', {
+    header: 'Cost',
+    enableSorting: false,
+    size: 140,
+    align: 'right',
+    cell: (c) => <strong>{money.format(c.getValue())}</strong>,
+  }),
+]
+function Estimate() {
+  const narrow = useNarrow()
+  const [rates, setRates] = useState(lines)
+  const [copies, setCopies] = useState(1000)
+  const [error, setError] = useState('')
+  const inputs = useMemo(
+    () => rates.map((line) => ({ ...line, copies, amount: 0 })),
+    [rates, copies],
   )
-
-  const table = useTable<SheetRow>({
+  const source = useTable({ data: inputs, columns })
+  const data = useMemo(() => {
+    const engine = new FormulaEngine(source)
+    return inputs.map((row, i) => {
+      engine.setFormula(String(i), 'amount', `=B${i + 1}*D${i + 1}+C${i + 1}`)
+      return { ...row, amount: Number(engine.getComputedValue(String(i), 'amount')) }
+    })
+  }, [source, inputs])
+  const table = useTable({
     data,
     columns,
-    getRowId: (r) => r.id,
-    enableFillHandle: true,
+    state: narrow
+      ? {
+          columnSizing: { item: 143, rate: 91, amount: 116, fixed: 90 },
+          columnOrder: ['item', 'rate', 'amount', 'fixed', 'copies'],
+        }
+      : {},
+    enableSorting: false,
+    onEditCommit: (changes) => {
+      const updated = rates.map((item, i) => ({ ...item, ...changes[i] }))
+      if (updated.some((line) => line.rate < 0 || line.fixed < 0)) {
+        setError('Enter $0 or more for each rate and setup fee.')
+        return
+      }
+      setError('')
+      setRates(updated)
+    },
   })
-
-  // Copy / paste blocks of cells.
-  useClipboard(table)
-
-  // Wire a real =SUM formula into each row's total, then keep it live on edit.
-  useEffect(() => {
-    data.forEach((r, i) => table.setFormula(r.id, 'total', `=SUM(B${i + 1}:E${i + 1})`))
-    table.evaluateFormulas()
-    const recompute = () => table.evaluateFormulas()
-    const unsub = table.events.on('cell:edit:commit', recompute)
-    return () => {
-      if (typeof unsub === 'function') unsub()
-    }
-  }, [table, data])
-
+  const total = data.reduce((n, line) => n + line.amount, 0)
   return (
     <DemoFrame slug="spreadsheet">
-      <Table table={table} className="yable-theme-compact" bordered />
-      <p style={{ marginTop: 16, fontSize: 13.5, color: '#8a7d6b' }}>
-        The <strong>Year total</strong> column is a live{' '}
-        <code>
-          =SUM(B{`{n}`}:E{`{n}`})
-        </code>{' '}
-        formula — edit any quarter and it recomputes through the parser → AST → evaluator. Drag the
-        fill handle to copy a value down, or select a block and ⌘/Ctrl-C to copy. Arrow keys
-        navigate.
+      <div className={s.controls}>
+        <label>
+          Print run{' '}
+          <select value={copies} onChange={(e) => setCopies(Number(e.target.value))}>
+            {[250, 500, 1000, 2500, 5000, 10000].map((count) => (
+              <option value={count} key={count}>
+                {count.toLocaleString('en-US')} copies
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className={s.btn}
+          onClick={() => {
+            setCopies(1000)
+            setRates(lines)
+            setError('')
+          }}
+        >
+          Reset prices
+        </button>
+        <span className={s.statPill} aria-live="polite">
+          <b>{money.format(total)}</b> total · {money.format(total / copies)} per copy
+        </span>
+      </div>
+      <Table table={table} ariaLabel="Catalog printing estimate in US dollars" />
+      <p>
+        {error ||
+          'Edit a rate under Per copy or a fee under Setup. Each line costs the rate times the number of copies, plus the setup fee.'}
       </p>
     </DemoFrame>
   )
 }
+export default Estimate

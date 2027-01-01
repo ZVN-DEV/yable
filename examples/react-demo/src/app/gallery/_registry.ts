@@ -1,148 +1,150 @@
-// Single source of truth for the gallery — used by the index grid and each demo frame.
-
-export type DemoKind = 'simple' | 'complex'
-
 export interface DemoMeta {
   slug: string
   title: string
+  feature: string
   blurb: string
-  tags: string[]
-  theme: string // yable theme name (class = yable-theme-<theme>)
-  accent: string
-  kind: DemoKind
+  ember?: boolean
 }
 
-export const DEMOS: DemoMeta[] = [
-  // ── simple ────────────────────────────────────────────────────────────────
+export const examples: DemoMeta[] = [
   {
-    slug: 'contacts',
-    title: 'Contact directory',
-    blurb: 'The 30-second table: sortable columns, instant search, badge + link cells.',
-    tags: ['Sorting', 'Global filter', 'Cell types'],
-    theme: 'stripe',
-    accent: '#635bff',
-    kind: 'simple',
-  },
-  {
-    slug: 'pricing',
-    title: 'Pricing comparison',
-    blurb: 'A table that does not look like a table — grouped feature rows, check/cross cells.',
-    tags: ['Custom cells', 'Grouped rows', 'Static'],
-    theme: 'mono',
-    accent: '#b8b0a4',
-    kind: 'simple',
-  },
-  {
-    slug: 'leaderboard',
-    title: 'Live leaderboard',
-    blurb: 'Read-only and proud: rank medals, rating stars, win-rate bars, tier badges.',
-    tags: ['Rank column', 'Rating', 'Progress'],
-    theme: 'rose',
-    accent: '#f08d92',
-    kind: 'simple',
-  },
-  {
-    slug: 'adaptive',
-    title: 'Adaptive account desk',
-    blurb: 'One table instance becomes a desktop grid, tablet card board, and mobile card feed.',
-    tags: ['Adaptive layout', 'Responsive', 'Selection'],
-    theme: 'ocean',
-    accent: '#57c6d8',
-    kind: 'simple',
-  },
-  // ── complex ─────────────────────────────────────────────────────────────────
-  {
-    slug: 'spreadsheet',
-    title: 'Budget spreadsheet',
-    blurb: 'Real formula engine: type =SUM(B2:E2), drag the fill handle, paste a block.',
-    tags: ['Formulas', 'Fill handle', 'Clipboard', 'Keyboard'],
-    theme: 'compact',
-    accent: '#76d8b7',
-    kind: 'complex',
-  },
-  {
-    slug: 'crm',
-    title: 'Sales CRM',
-    blurb: 'Inline editing with optimistic async commits — pending, saved, and error states.',
-    tags: ['Inline edit', 'Async commits', 'Selects'],
-    theme: 'default',
-    accent: '#d8b46d',
-    kind: 'complex',
-  },
-  {
-    slug: 'server-data',
-    title: 'Server data console',
-    blurb: 'Cursor loading, server filtering/sorting, stale response guards, and optimistic rows.',
-    tags: ['Server state', 'Race-safe fetch', 'Optimistic UI'],
-    theme: 'forest',
-    accent: '#8fc7a0',
-    kind: 'complex',
-  },
-  {
-    slug: 'grouping',
-    title: 'Sales by region',
-    blurb: 'The 0.6.0 feature: group by region → category, collapsible headers, rolled-up totals.',
-    tags: ['Row grouping', 'Aggregation', 'Expand'],
-    theme: 'ocean',
-    accent: '#57c6d8',
-    kind: 'complex',
-  },
-  {
-    slug: 'org',
-    title: 'Org chart',
-    blurb: 'Hierarchical tree data with expand/collapse and headcount/budget roll-ups.',
-    tags: ['Tree data', 'Nested rows', 'Roll-ups'],
-    theme: 'forest',
-    accent: '#8fc7a0',
-    kind: 'complex',
-  },
-  {
-    slug: 'pivot',
-    title: 'Pivot analysis',
+    slug: 'orders',
+    title: 'Approve held orders',
+    feature: 'Order exception queue',
     blurb:
-      'getPivotRowModel() cross-tabs revenue by region × quarter with subtotals + grand total.',
-    tags: ['Pivot model', 'Cross-tab', 'Subtotals'],
-    theme: 'midnight',
-    accent: '#6ec7ff',
-    kind: 'complex',
+      'Select the ready orders on the first page and approve them together. Order 4813 needs a retry. Assign an owner to release an unassigned order.',
+  },
+  {
+    slug: 'budget',
+    title: 'Revise the Q1 forecast',
+    feature: 'Budget vs. forecast',
+    blurb:
+      'January is closed. Edit February and March or paste two columns of whole dollar amounts into February. Review the difference before saving.',
+  },
+  {
+    slug: 'invoices',
+    title: 'Reconcile vendor invoices',
+    feature: 'Server-side grouping',
+    blurb:
+      'Open Quarry Press, then Mill Paper. Find the invoice that put paper costs $120 over the purchase order and check the reason for the charge.',
+  },
+  {
+    slug: 'receiving',
+    title: 'Check a delivery',
+    feature: 'Mobile receiving list',
+    blurb:
+      'Count the cartons on delivery 804. Save the paper count twice to retry a dropped connection, then check which items arrived short or over.',
+  },
+  {
+    slug: 'audit-log',
+    title: 'Trace order changes',
+    feature: 'Read-only audit log',
+    blurb:
+      'Find the rejected change to order 4813 and compare it with the successful retry. Filter by date and result before exporting the records.',
   },
   {
     slug: 'virtualized',
-    title: '50,000 rows',
+    title: 'Search 34,891 electricity records',
+    feature: 'Row virtualization',
     blurb:
-      'Row virtualization: sort, filter and scroll fifty thousand rows without breaking a sweat.',
-    tags: ['Virtualization', 'Scale', 'Filtering'],
-    theme: 'mono',
-    accent: '#b8b0a4',
-    kind: 'complex',
+      'Search for France and choose Wind to see 25 years of output. As you scroll, Yable renders only the visible rows and a small buffer.',
+    ember: true,
   },
   {
-    slug: 'trading',
-    title: 'Trading terminal',
-    blurb: 'Pinned columns, cell-range selection, and prices that tick live with flash animation.',
-    tags: ['Pinned columns', 'Range select', 'Live flash'],
-    theme: 'midnight',
-    accent: '#6ec7ff',
-    kind: 'complex',
+    slug: 'pivot',
+    title: 'Compare five years of output',
+    feature: 'Pivot tables',
+    blurb:
+      'Switch the source from Solar to Hydro and watch Brazil move up the list. Select a year to sort by that year’s output.',
+    ember: true,
   },
   {
-    slug: 'projects',
-    title: 'Project tracker',
-    blurb: 'Master/detail rows expand into task lists, with progress bars, status, and pagination.',
-    tags: ['Master/detail', 'Progress', 'Pagination'],
-    theme: 'stripe',
-    accent: '#635bff',
-    kind: 'complex',
+    slug: 'grouping',
+    title: 'Trace $270 in extra freight costs',
+    feature: 'Grouped subtotals',
+    blurb:
+      'Select “Only adjustments” and find waybill 3322. Two hours of waiting time account for $170 of the difference.',
   },
   {
-    slug: 'themes',
-    title: 'Theme switcher',
-    blurb: 'One dataset, eight shipped themes, live striped/bordered/compact toggles.',
-    tags: ['8 themes', 'Density', 'Live'],
-    theme: 'default',
-    accent: '#d8b46d',
-    kind: 'complex',
+    slug: 'spreadsheet',
+    title: 'Price a print run',
+    feature: 'Spreadsheet formulas',
+    blurb:
+      'A larger run spreads the setup fee across more copies. Try 2,500 copies and check the cost per catalog.',
+  },
+  {
+    slug: 'adaptive',
+    title: 'Review upcoming renewals',
+    feature: 'Mobile layouts',
+    blurb:
+      'Find the two accounts marked “Watch” or “At risk.” On a phone, open either account to check the renewal date.',
   },
 ]
 
-export const getDemo = (slug: string): DemoMeta | undefined => DEMOS.find((d) => d.slug === slug)
+// Still routable from old links and the sitemap. The gallery only lists the working set.
+export const DEMOS: DemoMeta[] = [
+  ...examples,
+  {
+    slug: 'contacts',
+    title: 'Find a teammate',
+    feature: 'Column search',
+    blurb:
+      'Search by role, department or name. Select an email address to open a message in your mail app.',
+  },
+  {
+    slug: 'pricing',
+    title: 'Compare subscription plans',
+    feature: 'Custom cells',
+    blurb: 'Checkmarks show what each sample plan includes. Numbers show usage limits.',
+  },
+  {
+    slug: 'leaderboard',
+    title: 'Compare players by win rate',
+    feature: 'In-cell charts',
+    blurb:
+      'The highest score and the best win rate can belong to different players. Sort the Win rate column to compare them.',
+  },
+  {
+    slug: 'crm',
+    title: 'Update a sales forecast',
+    feature: 'Saving edits',
+    blurb:
+      'Change a deal’s value or probability. The table shows the edit while the simulated server checks it.',
+  },
+  {
+    slug: 'server-data',
+    title: 'Approve an account change',
+    feature: 'Server updates',
+    blurb:
+      'Approve Atlas to see a successful save. Try the Delta update to see Yable restore the previous value after a rejection.',
+  },
+  {
+    slug: 'org',
+    title: 'Trace a team’s budget',
+    feature: 'Expandable rows',
+    blurb:
+      'Expand a manager’s row to compare the budgets and headcounts of the teams that report to them.',
+  },
+  {
+    slug: 'trading',
+    title: 'Track changing prices',
+    feature: 'Pinned columns',
+    blurb:
+      'Scroll across a row to compare the latest price with the day’s change. The stock symbol stays in view.',
+  },
+  {
+    slug: 'projects',
+    title: 'Check a project’s budget',
+    feature: 'Row details',
+    blurb:
+      'Open a project to see how much of its budget it has spent and who owns the remaining tasks.',
+  },
+  {
+    slug: 'themes',
+    title: 'Preview eight table themes',
+    feature: 'CSS variables',
+    blurb:
+      'Switch themes on the same set of rows. Try a denser layout or add borders to compare how much fits on screen.',
+  },
+]
+export const getDemo = (slug: string) => DEMOS.find((item) => item.slug === slug)

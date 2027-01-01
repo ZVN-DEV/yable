@@ -1,6 +1,10 @@
 // @zvndev/yable-core — Formula Cell Reference Parser
 // Converts between A1-style references and {row, col} coordinates.
 
+import { FormulaError, FormulaParser, tokenize } from './parser'
+
+export const MAX_REFERENCES = 50_000
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -122,7 +126,17 @@ export function parseRangeRef(ref: string): CellRange | null {
 /**
  * Expands a range into an array of individual cell references.
  */
-export function expandRange(range: CellRange): CellReference[] {
+export function expandRange(range: CellRange, budget = MAX_REFERENCES): CellReference[] {
+  const height = range.end.row - range.start.row + 1
+  const width = range.end.col - range.start.col + 1
+  if (height <= 0 || width <= 0) return []
+  if (
+    !Number.isSafeInteger(range.end.row) ||
+    !Number.isSafeInteger(range.end.col) ||
+    height * width > budget
+  ) {
+    throw new FormulaError(`Formula exceeds maximum reference count of ${MAX_REFERENCES}`)
+  }
   const cells: CellReference[] = []
 
   for (let row = range.start.row; row <= range.end.row; row++) {
@@ -134,47 +148,41 @@ export function expandRange(range: CellRange): CellReference[] {
   return cells
 }
 
-/**
- * Extracts all cell references and range references from a formula string.
- * Returns them as CellReference arrays.
- */
-export function extractReferences(formula: string): CellReference[] {
+export function clipRange(range: CellRange, rows: number, columns: number): CellRange {
+  return {
+    start: range.start,
+    end: {
+      row: Math.min(rows - 1, range.end.row),
+      col: Math.min(columns - 1, range.end.col),
+    },
+  }
+}
+
+// Validate syntax and depth before expanding any references. Tokens also
+// distinguish quoted text and function names from actual cell references.
+export function extractReferences(
+  formula: string,
+  rows = Infinity,
+  columns = Infinity,
+): CellReference[] {
+  const tokens = tokenize(formula)
+  new FormulaParser(tokens).parse()
   const refs: CellReference[] = []
-  // Remove the leading '=' if present
-  const expr = formula.startsWith('=') ? formula.slice(1) : formula
-
-  // Match range references first (A1:B2)
-  const rangeRegex = /([A-Za-z]+\d+):([A-Za-z]+\d+)/g
-  let rangeMatch: RegExpExecArray | null
-  const rangeSpans: [number, number][] = []
-
-  while ((rangeMatch = rangeRegex.exec(expr)) !== null) {
-    const range = parseRangeRef(rangeMatch[0])
-    if (range) {
-      refs.push(...expandRange(range))
-      rangeSpans.push([rangeMatch.index, rangeMatch.index + rangeMatch[0].length])
+  for (const token of tokens) {
+    if (token.type === 'rangeRef') {
+      const range = parseRangeRef(token.value)
+      if (range) {
+        const clipped = clipRange(range, rows, columns)
+        for (const cell of expandRange(clipped, MAX_REFERENCES - refs.length)) refs.push(cell)
+      }
+    } else if (token.type === 'cellRef') {
+      const ref = parseCellRef(token.value)
+      if (ref) {
+        if (refs.length >= MAX_REFERENCES)
+          throw new FormulaError('Formula exceeds maximum reference count')
+        refs.push(ref)
+      }
     }
   }
-
-  // Match single cell references, skipping those inside ranges
-  const cellRegex = /([A-Za-z]+)(\d+)/g
-  let cellMatch: RegExpExecArray | null
-
-  while ((cellMatch = cellRegex.exec(expr)) !== null) {
-    // Skip if this match is inside a range span
-    const pos = cellMatch.index
-    const isInRange = rangeSpans.some(
-      ([start, end]) => pos >= start && pos < end
-    )
-    if (isInRange) continue
-
-    // Skip if it looks like a function name (letters only, no digits would mean it's not a cell)
-    const full = cellMatch[0]
-    const ref = parseCellRef(full)
-    if (ref) {
-      refs.push(ref)
-    }
-  }
-
   return refs
 }

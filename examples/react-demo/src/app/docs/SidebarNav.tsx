@@ -24,18 +24,6 @@ export function SidebarNav({ docs }: SidebarNavProps) {
     setOpen(false)
   }, [pathname])
 
-  // Lock background scroll while the mobile drawer is open.
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    if (open) {
-      const prev = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      return () => {
-        document.body.style.overflow = prev
-      }
-    }
-  }, [open])
-
   return (
     <>
       <button
@@ -48,15 +36,10 @@ export function SidebarNav({ docs }: SidebarNavProps) {
         <span className={s.sidebarToggleIcon} aria-hidden="true">
           {open ? '\u2715' : '\u2630'}
         </span>
-        <span className={s.sidebarToggleLabel}>
-          {open ? 'Close menu' : 'Browse docs'}
-        </span>
+        <span className={s.sidebarToggleLabel}>{open ? 'Close menu' : 'Browse docs'}</span>
       </button>
 
-      <nav
-        id="docs-sidebar-nav"
-        className={`${s.sidebarInner} ${open ? s.sidebarInnerOpen : ''}`}
-      >
+      <nav id="docs-sidebar-nav" className={`${s.sidebarInner} ${open ? s.sidebarInnerOpen : ''}`}>
         <div className={s.navGroup}>
           <Link
             href="/docs"
@@ -104,14 +87,13 @@ export function SidebarNav({ docs }: SidebarNavProps) {
 
         <div className={s.navFooter}>
           <p className={s.navFooterText}>
-            Docs are mirrored from{' '}
             <a
               href="https://github.com/ZVN-DEV/yable/tree/main/docs"
               target="_blank"
               rel="noreferrer"
               className={s.navFooterLink}
             >
-              github.com/ZVN-DEV/yable/docs
+              View the docs on GitHub
             </a>
           </p>
         </div>

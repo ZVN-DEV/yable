@@ -13,10 +13,9 @@ export function CellCheckbox<TData extends RowData, TValue>({
   context,
   className,
 }: CellCheckboxProps<TData, TValue>) {
-  const { table, row, column, cell } = context
+  const { table, row, column } = context
 
-  const pending = table.getPendingValue(row.id, column.id)
-  const currentValue = pending !== undefined ? pending : cell.getValue()
+  const currentValue = table.getCellRenderValue(row.id, column.id)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     table.setPendingValue(row.id, column.id, e.target.checked)
