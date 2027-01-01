@@ -1159,14 +1159,39 @@
 
 /* ── Global Filter ───────────────────────────────────────────────────────── */
 
+.yable-filter-builder,
+.yable-toolbar {
+  font-family: var(--yable-font-family);
+  font-size: var(--yable-font-size);
+  color: var(--yable-text-primary);
+}
+
+.yable-filter-group legend {
+  padding-inline: 4px;
+  font-weight: var(--yable-font-weight-semibold);
+}
+
+.yable-filter-builder :is(input, select, button) {
+  min-height: max(32px, var(--yable-input-height));
+  font-size: inherit;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .yable-filter-builder :is(input, select, button),
+  .yable-toolbar > button {
+    min-height: 44px;
+  }
+  .yable-filter-builder :is(input, select) {
+    font-size: 16px;
+  }
+}
+
 .yable-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
   padding-block: var(--yable-cell-padding-y);
-  font-family: var(--yable-font-family);
-  color: var(--yable-text-primary);
 }
 
 .yable-toolbar > .yable-global-filter {
